@@ -13,7 +13,10 @@ const which = process.argv[6]||'smart';
 const RULES = preset==='original' ? {} : {C2:true, C4:true, C5:true, C6:true};
 const bot = which==='weak' ? globalThis.FWBOT.botMove : globalThis.FWBOT2.botMove;
 
+const PEX = {}; (process.env.PEXTRA||'').split(',').filter(Boolean).forEach(x=>{ const [a,b]=x.split(':'); PEX[a]=+b; });
+const BASE = JSON.parse(JSON.stringify(FW.DIFFICULTY));
 function play(np, diff, seed){
+  for(const k in BASE) FW.DIFFICULTY[k].eventsExtra = BASE[k].eventsExtra + (PEX[np]||0);
   FW.bot2Seed(seed*7+1);
   let s = FW.newGame({players:FW.COLORS.slice(0,np).map(c=>({name:c.crew,color:c.id})), rules:RULES, difficulty:diff, seed});
   const st = {gcUsed:{}, gcAvail:{}, spaceUse:{}, orderRound:[], dockRounds:[], minTrack:{food:20,power:20,o2:20,h2o:20}, redRounds:0, orangeRounds:0, rounds:0};
