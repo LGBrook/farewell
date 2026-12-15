@@ -37,7 +37,7 @@ def build_art():
     return 'globalThis.FW = globalThis.FW || {}; FW.ART = ' + json.dumps(art, ensure_ascii=False) + ';'
 
 def build_board7():
-    """Board look Shawna picked (BoardISS7): per-space room icon, symbol formula, purpose color, room interior.
+    """Chosen board look (BoardISS7): per-space room icon, symbol formula, purpose color, room interior.
     Pulled from the design generators (app/design/icons.py, rooms.py) so the app tracks the design."""
     import sys
     sys.path.insert(0, str(ART.parent))
@@ -48,7 +48,7 @@ def build_board7():
         spaces[k] = {'name': name, 'icon': icons.icon(ic, 15, '#FFFFFF'), 'formula': f('#FFFFFF'),
                      'scene': rooms.walk_top(col) if k == 'walk' else rooms.scene_real(k, col),
                      'color': col, 'purpose': label}
-    # Supply Ship: 3 cubes per pick (Shawna, Dec 15) until the design generator says so too
+    # Supply Ship: 3 cubes per pick (decided Dec 15) until the design generator says so too
     spaces['supply']['formula'] = spaces['supply']['formula'].replace('you 2<', 'you 3<').replace('each crew 2<', 'each crew 3<')
     for n in (1, 2, 3, 4):
         spaces['hole%d' % n] = {'formula': icons.hole_formula(n, '#FFFFFF')}
@@ -59,7 +59,7 @@ def build_board7():
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD7 = ' + json.dumps(data, ensure_ascii=False) + ';'
 
 def build_gc7():
-    """Ground Control console Shawna picked (GCConsole2): tile scenes, icons, formulas, notes from app/design/gc.py."""
+    """Chosen Ground Control console (GCConsole2): tile scenes, icons, formulas, notes from app/design/gc.py."""
     import sys
     d = str(ART.parent); sys.path.insert(0, d)
     src = (ART.parent / 'gc.py').read_text()

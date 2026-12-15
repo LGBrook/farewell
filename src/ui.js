@@ -171,6 +171,7 @@ async function openOnline(code, showSeats){
     app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null; app.s = null; app.lobbyShown = !showSeats;
     let first = true;
     await FW.net.open(code, what => {
+      if(what==='bad'){ FW.net.close(); toast('That game’s setup is damaged, so it can’t be opened.', 'bad'); location.hash=''; return setupScreen(); }
       const N = FW.net; app.s = N.state;
       const recs = N.records||[];
       app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date(recs[0]?recs[0].t:Date.now()).toISOString(), t0:recs[0]?recs[0].t:Date.now(), opts:N.game.opts, online:code,
@@ -270,7 +271,7 @@ function scoreTracks(p){
     return `<div class="srow" title="${nm}: ${p[key]||0} (${pts[v]<0?'−1':'+'+pts[v]} point${Math.abs(pts[v])===1?'':'s'})"><span class="sn">${nm}</span><span class="scells">${pts.map((pt,k)=>`<i class="${k===v?'on':''}" style="--b:${PTC[pt]}">${k===pts.length-1?k+'+':k}</i>`).join('')}</span><b class="spts">${pts[v]<0?'−1':'+'+pts[v]}</b></div>`; }).join('')}</div>`;
 }
 function gcPanel(s){
-  // Ground Control console Shawna picked (GCConsole2): a 1400x660 flight control room seen from above, scaled like the board.
+  // Ground Control console chosen in design (GCConsole2): a 1400x660 flight control room seen from above, scaled like the board.
   const G = FW.GC7 || {spaces:{}, icons:{}, cubes:{}}; const spaces = H.gcSpaces(s);
   const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(colorHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
   const closed = sp => s.flags.closed && s.flags.closed[sp];

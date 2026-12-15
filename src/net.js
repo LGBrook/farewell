@@ -55,6 +55,18 @@ async function firebaseBackend(cfg){
   };
 }
 
+// A game's setup comes from whoever created it, so check it before this device uses it.
+function cleanOpts(o){
+  if(!o || !Array.isArray(o.players) || o.players.length<3 || o.players.length>6) return null;
+  const colors = FW.COLORS.map(c=>c.id); const used = new Set();
+  const players = o.players.map(p=>({name:String((p&&p.name)||'Crew').replace(/[<>&"]/g,'').slice(0,20)||'Crew', color:String(p&&p.color)}));
+  if(players.some(p=>!colors.includes(p.color) || used.has(p.color) || !used.add(p.color))) return null;
+  const rules = {}; FW.RULES.forEach(r=>{ if(o.rules && o.rules[r.id]===true) rules[r.id] = true; });
+  const difficulty = FW.DIFFICULTY[o.difficulty] ? o.difficulty : 'normal';
+  const seed = Number.isInteger(o.seed) ? o.seed>>>0 : 1;
+  return {players, rules, difficulty, seed};
+}
+net.cleanOpts = cleanOpts;
 net.available = () => !!(FW.FIREBASE_CONFIG || /[?&]net=local/.test(location.search));
 net.connect = async function(){
   if(net.backend) return net.backend;
@@ -76,7 +88,8 @@ net.open = async function(code, onChange){
   if(net.unwatch) net.unwatch();
   net.on = true; net.code = code; net.onChange = onChange; net.applied = []; net.state = null; net.game = null;
   net.unwatch = B.watch(code, g => {
-    net.game = g; net.mySeats = Object.entries(g.seats||{}).filter(([k,v])=>v && v.uid===net.uid).map(([k])=>+k).sort((a,b)=>a-b);
+    const opts = cleanOpts(g.opts); if(!opts){ onChange('bad'); return; }
+    g = Object.assign({}, g, {opts}); net.game = g; net.mySeats = Object.entries(g.seats||{}).filter(([k,v])=>v && v.uid===net.uid).map(([k])=>+k).sort((a,b)=>a-b);
     if(!net.state) net.state = FW.newGame(g.opts);
     onChange('seats');
   }, list => {
