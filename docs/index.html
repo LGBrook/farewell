@@ -306,7 +306,7 @@ ol.help li{margin:6px 0;line-height:1.4}
 .peekcards{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .peekcards .card.sm{zoom:.5 !important}
 @media (max-width:700px){ #peek .card{zoom:.85 !important} }
-.card,.tile,.hatch{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.card,.tile,.hatch,.gcs,.lspot,[data-upgrade]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .slider{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .slider span{min-width:110px}
 .slider input[type=range]{flex:1;min-width:140px;accent-color:var(--gold)}
@@ -612,7 +612,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .chip.online{border-color:#2BB3A8;color:#7FE3D9;min-height:0;padding:4px 10px}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 21:39 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 22:14 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2977,13 +2977,17 @@ function wirePeek(){
   const pk = document.createElement('div'); pk.id='peek'; pk.hidden = true; pk.setAttribute('aria-hidden','true'); document.body.appendChild(pk);
   document.addEventListener('pointermove', e=>{ if(e.pointerType!=='mouse') return; const t = e.target.closest && e.target.closest('[data-upgrade], .lspot, .card, .tile, .hatch, .gcs'); if(t && !t.closest('#peek')) showPeek(t, e.clientX, e.clientY); else hidePeek(); }, {passive:true});
   document.addEventListener('scroll', hidePeek, {passive:true, capture:true});
-  let timer = null, held = false;
-  document.addEventListener('touchstart', e=>{ const t = e.target.closest && e.target.closest('.card, .tile, .hatch, .gcs'); if(!t) return; const p = e.touches[0];
-    timer = setTimeout(()=>{ held = true; showPeek(t, p.clientX, p.clientY); }, 450); }, {passive:true});
-  const end = e => { clearTimeout(timer); if(held){ held = false; hidePeek(); if(e && e.cancelable) e.preventDefault(); } };
-  document.addEventListener('touchend', end); document.addEventListener('touchmove', ()=>clearTimeout(timer), {passive:true}); document.addEventListener('touchcancel', end);
-  document.addEventListener('contextmenu', e=>{ if(e.target.closest && e.target.closest('.card, .tile, .hatch')) e.preventDefault(); });
-  document.addEventListener('click', hidePeek, true);
+  // Phones: hold a card or space ~0.4 s to open its preview; it stays open after you lift your finger, and the next tap closes it.
+  let timer = null, held = false, x0 = 0, y0 = 0;
+  const TOUCH_SEL = '[data-upgrade], .lspot, .card, .tile, .hatch, .gcs';
+  let swallow = false;
+  document.addEventListener('touchstart', e=>{ clearTimeout(timer); const pk0 = $('#peek'); if(pk0 && !pk0.hidden && !e.target.closest('#peek')){ hidePeek(); swallow = true; return; } const t = e.target.closest && e.target.closest(TOUCH_SEL); if(!t || t.closest('#peek') || e.touches.length>1) return; const p = e.touches[0]; x0 = p.clientX; y0 = p.clientY;
+    timer = setTimeout(()=>{ held = true; showPeek(t, x0, y0); if(navigator.vibrate) try{ navigator.vibrate(10); }catch(_){} }, 400); }, {passive:true});
+  document.addEventListener('touchmove', e=>{ const p = e.touches[0]; if(p && Math.hypot(p.clientX-x0, p.clientY-y0) > 12) clearTimeout(timer); }, {passive:true});
+  document.addEventListener('touchend', e=>{ clearTimeout(timer); if(held){ held = false; if(e.cancelable) e.preventDefault(); } }, {passive:false});
+  document.addEventListener('touchcancel', ()=>{ clearTimeout(timer); held = false; });
+  document.addEventListener('contextmenu', e=>{ if(e.target.closest && e.target.closest(TOUCH_SEL)) e.preventDefault(); });
+  document.addEventListener('click', e=>{ if(swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } hidePeek(); }, true);
 }
 
 // ---------- boot ----------

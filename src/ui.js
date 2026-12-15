@@ -964,13 +964,17 @@ function wirePeek(){
   const pk = document.createElement('div'); pk.id='peek'; pk.hidden = true; pk.setAttribute('aria-hidden','true'); document.body.appendChild(pk);
   document.addEventListener('pointermove', e=>{ if(e.pointerType!=='mouse') return; const t = e.target.closest && e.target.closest('[data-upgrade], .lspot, .card, .tile, .hatch, .gcs'); if(t && !t.closest('#peek')) showPeek(t, e.clientX, e.clientY); else hidePeek(); }, {passive:true});
   document.addEventListener('scroll', hidePeek, {passive:true, capture:true});
-  let timer = null, held = false;
-  document.addEventListener('touchstart', e=>{ const t = e.target.closest && e.target.closest('.card, .tile, .hatch, .gcs'); if(!t) return; const p = e.touches[0];
-    timer = setTimeout(()=>{ held = true; showPeek(t, p.clientX, p.clientY); }, 450); }, {passive:true});
-  const end = e => { clearTimeout(timer); if(held){ held = false; hidePeek(); if(e && e.cancelable) e.preventDefault(); } };
-  document.addEventListener('touchend', end); document.addEventListener('touchmove', ()=>clearTimeout(timer), {passive:true}); document.addEventListener('touchcancel', end);
-  document.addEventListener('contextmenu', e=>{ if(e.target.closest && e.target.closest('.card, .tile, .hatch')) e.preventDefault(); });
-  document.addEventListener('click', hidePeek, true);
+  // Phones: hold a card or space ~0.4 s to open its preview; it stays open after you lift your finger, and the next tap closes it.
+  let timer = null, held = false, x0 = 0, y0 = 0;
+  const TOUCH_SEL = '[data-upgrade], .lspot, .card, .tile, .hatch, .gcs';
+  let swallow = false;
+  document.addEventListener('touchstart', e=>{ clearTimeout(timer); const pk0 = $('#peek'); if(pk0 && !pk0.hidden && !e.target.closest('#peek')){ hidePeek(); swallow = true; return; } const t = e.target.closest && e.target.closest(TOUCH_SEL); if(!t || t.closest('#peek') || e.touches.length>1) return; const p = e.touches[0]; x0 = p.clientX; y0 = p.clientY;
+    timer = setTimeout(()=>{ held = true; showPeek(t, x0, y0); if(navigator.vibrate) try{ navigator.vibrate(10); }catch(_){} }, 400); }, {passive:true});
+  document.addEventListener('touchmove', e=>{ const p = e.touches[0]; if(p && Math.hypot(p.clientX-x0, p.clientY-y0) > 12) clearTimeout(timer); }, {passive:true});
+  document.addEventListener('touchend', e=>{ clearTimeout(timer); if(held){ held = false; if(e.cancelable) e.preventDefault(); } }, {passive:false});
+  document.addEventListener('touchcancel', ()=>{ clearTimeout(timer); held = false; });
+  document.addEventListener('contextmenu', e=>{ if(e.target.closest && e.target.closest(TOUCH_SEL)) e.preventDefault(); });
+  document.addEventListener('click', e=>{ if(swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } hidePeek(); }, true);
 }
 
 // ---------- boot ----------

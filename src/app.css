@@ -299,7 +299,7 @@ ol.help li{margin:6px 0;line-height:1.4}
 .peekcards{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .peekcards .card.sm{zoom:.5 !important}
 @media (max-width:700px){ #peek .card{zoom:.85 !important} }
-.card,.tile,.hatch{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.card,.tile,.hatch,.gcs,.lspot,[data-upgrade]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .slider{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .slider span{min-width:110px}
 .slider input[type=range]{flex:1;min-width:140px;accent-color:var(--gold)}
