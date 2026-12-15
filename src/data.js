@@ -91,9 +91,11 @@ FW.RULES = [
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};
 FW.eventsPerRound = (s, phase) => Math.max(1, (phase||s.phase) + FW.DIFFICULTY[s.difficulty].eventsExtra + ((s.rules && s.rules.C8) ? (FW.PLAYER_EVENTS[s.players.length]||0) : 0));
 
+// Difficulty changes ONE thing: events per round = phase + this number (+ the C8 player-count row).
+// Funding goals ($300M / $700M / $1.1B), tracks at 20 and 10 health are the same at every level (Shawna, Dec 15).
 FW.DIFFICULTY = {
- easy:   {name:'Easy',   startTrack:20, goals:[2,5,8],  eventsExtra:0, startHealth:10, label:'Lower funding goals, one fewer event each round.'},
- normal: {name:'Normal', startTrack:20, goals:[3,7,11], eventsExtra:1, startHealth:10, label:'The rulebook: goals $300M / $700M / $1.1B, phase + 1 events.'},
- hard:   {name:'Hard',   startTrack:16, goals:[3,7,11], eventsExtra:2, startHealth:8,  label:'Tracks start at 16, phase + 2 events, 8 health.'}
+ easy:   {name:'Easy',   startTrack:20, goals:[3,7,11], eventsExtra:0, startHealth:10, label:'Phase + 0 events each round.'},
+ normal: {name:'Normal', startTrack:20, goals:[3,7,11], eventsExtra:1, startHealth:10, label:'Phase + 1 events each round (the rulebook).'},
+ hard:   {name:'Hard',   startTrack:20, goals:[3,7,11], eventsExtra:3, startHealth:10, label:'Phase + 3 events each round.'}
 };
 })();
