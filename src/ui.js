@@ -1,0 +1,987 @@
+// Farewell prototype UI: one device, pass-and-play.
+(function(){
+const FW = globalThis.FW, H = FW.helpers, RES = FW.RES, esc = FW.esc;
+const $ = (sel, el=document) => el.querySelector(sel);
+const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
+const SAVE_KEY = 'farewell-proto-v1';
+const app = { s:null, undo:[], viewer:null, token:null, settings:{hideHands:true}, seenReveal:null, tutorial:null };
+const colorHex = p => FW.COLORS.find(c=>c.id===p.color).hex;
+const animal = p => FW.COLORS.find(c=>c.id===p.color).animal;
+
+// ---------- persistence ----------
+function save(){ if(FW.net && FW.net.on){ try{ localStorage.setItem(SAVE_KEY+'-settings', JSON.stringify(app.settings)); }catch(e){} return; } try{ localStorage.setItem(SAVE_KEY, JSON.stringify({s:app.s, undo:app.undo.slice(-15), record:app.record, settings:app.settings, seenReveal:app.seenReveal})); }catch(e){} }
+function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){ return null; } }
+
+// ---------- move dispatch ----------
+function act(m){
+  const res = FW.act(app.s, m);
+  if(res.error){ toast(res.error, 'bad'); return false; }
+  if(FW.net.on){   // online: send the move; every device (this one too) applies it when the move list updates
+    if(m.player!=null && !FW.net.mySeats.includes(m.player)){ toast('That seat is played on another device.', 'bad'); return false; }
+    app.token = null; app.sending = true;
+    FW.net.send(m).then(ok=>{ app.sending = false; if(!ok) toast('Someone else moved first. The board is up to date now; try again.', 'bad'); });
+    return true;
+  }
+  const before = app.s.log.length;
+  app.undo.push(app.s); if(app.undo.length>30) app.undo.shift();
+  if(app.record) app.record.moves.push({m, t:Date.now()-app.record.t0});
+  app.s = res.state; playFor(m, res.state.log.slice(res.state.log.length>before ? before : -3)); app.token = null;
+  save(); render();
+  return true;
+}
+function playFor(m, added){
+  const S = FW.sound, txt = added.map(l=>l.text).join(' ');
+  if(app.s.over) return;
+  if(added.some(l=>l.kind==='bad')) S.fx('bad');
+  else if(/rocket (docks|launches)|docks at/i.test(txt)) S.fx('rocket');
+  else if(added.some(l=>l.kind==='good')) S.fx('good');
+  else if(m.type==='submit') S.fx('card');
+  else if(m.type==='place') S.fx('place');
+}
+function undo(){
+  if(FW.net.on) return toast('Undo is not available in online games.');
+  if(!app.undo.length) return toast('Nothing to undo.');
+  app.s = app.undo.pop(); if(app.record && app.record.moves.length){ app.record.moves.pop(); app.record.undos++; } app.token = null; save(); render(); toast('Undone.');
+}
+
+// ---------- toasts & modals ----------
+function toast(text, kind){
+  const t = document.createElement('div'); t.className = 'toast '+(kind||''); t.textContent = text;
+  $('#toasts').appendChild(t); setTimeout(()=>t.classList.add('out'), 2600); setTimeout(()=>t.remove(), 3200);
+}
+function modal(html, opts={}){
+  closeModal();
+  const m = document.createElement('div'); m.className = 'modal-wrap'; m.id = 'modal';
+  const minBtn = opts.nomin ? '' : '<button class="minb" data-min title="Hide this window to look at the board and everyone’s resources">Minimize</button>';
+  m.innerHTML = `<div class="modal ${opts.cls||''}" role="dialog" aria-modal="true">${minBtn}${opts.closable===false?'':'<button class="x" data-close aria-label="Close">×</button>'}${html}</div><button class="restore" data-restore hidden></button>`;
+  document.body.appendChild(m);
+  const h2 = m.querySelector('h2'); const rs = m.querySelector('.restore'); rs.innerHTML = `Back to the decision${h2?`: <b>${esc(h2.textContent)}</b>`:''}`;
+  m.addEventListener('click', e=>{
+    if(e.target.closest('[data-min]')){ m.classList.add('min'); rs.hidden = false; return; }
+    if(e.target.closest('[data-restore]')){ m.classList.remove('min'); rs.hidden = true; return; }
+    if(e.target.matches('[data-close]') || (e.target===m && opts.closable!==false)) closeModal(); });
+  return m;
+}
+function closeModal(){ const m = $('#modal'); if(m) m.remove(); }
+function stepper(name, val, min, max, label){
+  return `<label class="stepper"><span>${label}</span><button type="button" data-step="${name}" data-d="-1">−</button><input name="${name}" type="number" value="${val}" min="${min}" max="${max}" inputmode="numeric"><button type="button" data-step="${name}" data-d="1">+</button></label>`;
+}
+function wireSteppers(root){
+  $$('[data-step]', root).forEach(b=>b.onclick=()=>{ const inp = $(`input[name="${b.dataset.step}"]`, root); const v = Math.max(+inp.min, Math.min(+inp.max, (+inp.value||0) + (+b.dataset.d))); inp.value = v; inp.dispatchEvent(new Event('input',{bubbles:true})); });
+}
+const num = (root, name) => +($(`[name="${name}"]`, root)||{value:0}).value || 0;
+function cubePicker(name, opts={}){
+  return `<div class="cubepick" data-name="${name}">${RES.filter(r=>!opts.only||opts.only.includes(r)).map(r=>`<button type="button" class="cp" data-cube="${r}" ${opts.disabled&&opts.disabled(r)?'disabled':''}>${FW.cube(r,30)}<small>${opts.count?opts.count(r):FW.RES_INFO[r].name}</small></button>`).join('')}</div>`;
+}
+
+// What a player holds, shown in every window where they pay or choose.
+function wallet(p, label){
+  return `<div class="wallet" style="--pc:${colorHex(p)}"><span class="wl">${label||esc(p.name)+' has'}</span>${RES.map(x=>`<span class="rc ${p.res[x]?'':'zero'}">${FW.cube(x,18)}${p.res[x]}</span>`).join('')}<span class="rc ${p.R?'':'zero'}">${FW.tokenIcon('R',16)}${p.R}</span><span class="rc ${p.P?'':'zero'}">${FW.tokenIcon('P',16)}${p.P}</span></div>`;
+}
+// cost with have/need marking: each element shows need, and turns red with "have n" when short
+function needHTML(p, cost){
+  const parts = [];
+  if(cost.R) parts.push(`<span class="nd ${p.R>=cost.R?'ok':'short'}">${FW.tokenIcon('R',18)}×${cost.R}${p.R>=cost.R?'':`<small>have ${p.R}</small>`}</span>`);
+  RES.forEach(r=>{ const n=cost[r]||0; if(!n) return; const h=p.res[r]||0; parts.push(`<span class="nd ${h>=n?'ok':'short'}">${FW.cube(r,18)}×${n}${h>=n?'':`<small>have ${h}</small>`}</span>`); });
+  return `<span class="needs">${parts.join('')||'<span class="nd ok">free</span>'}</span>`;
+}
+FW.needHTML = needHTML;
+// Nothing commits on one click: clicking selects (attr data-<key>), the Confirm button commits.
+function pickConfirm(m, key, label, send, okId='pc-ok'){
+  const els = $$(`[data-${key}]`, m).filter(el=>!el.closest('.wallet')); const ok = $('#'+okId, m); let v = null;
+  els.forEach(el=>el.onclick=(e)=>{ if(el.disabled) return; e.preventDefault(); v = el.dataset[key]; els.forEach(x=>x.classList.toggle('on', x===el)); els.forEach(x=>x.classList.toggle('sel', x===el && x.classList.contains('card'))); ok.disabled = false; ok.textContent = label(v); });
+  ok.onclick = () => { if(v!=null) send(v); };
+}
+const okRow = (txt='Confirm', extra='') => `<div class="choices">${extra}<button class="primary" id="pc-ok" disabled>${txt}</button></div>`;
+
+// ---------- who is acting / privacy ----------
+function actor(){
+  const pr = FW.prompt(app.s);
+  if(pr.type==='submit'){ if(FW.net.on){ const mine = pr.players.find(i=>FW.net.mySeats.includes(i)); if(mine!=null) return mine; } return pr.players[0]; }
+  if(pr.type==='turn') return pr.player;
+  if(pr.player!=null) return pr.player;
+  return null;
+}
+function needPass(i){
+  if(i==null) return false;
+  if(FW.net.on){ if(!FW.net.mySeats.includes(i)) return true; if(FW.net.mySeats.length===1){ app.viewer = i; return false; } }
+  return app.settings.hideHands && app.viewer!==i;
+}
+const remote = i => FW.net.on && i!=null && !FW.net.mySeats.includes(i);
+
+// ---------- setup screen ----------
+function setupScreen(){
+  const saved = load();
+  const defaults = FW.COLORS.slice(0,4);
+  document.body.className = 'setup-mode';
+  $('#app').innerHTML = `<div class="setup">
+    <header class="hero"><h1>FAREWELL</h1><p>Keep the station alive. Chase your own goals. Don’t let anyone die on your watch.</p></header>
+    <div class="setup-grid">
+      <section class="panel"><h2>Crew</h2>
+        <div class="count">${[3,4,5,6].map(n=>`<button data-n="${n}" class="${n===4?'on':''}">${n} players</button>`).join('')}</div>
+        <div id="crew"></div>
+      </section>
+      <section class="panel"><h2>Rules</h2>
+        <div class="preset"><label><input type="radio" name="preset" value="streamlined" checked> Streamlined</label><label><input type="radio" name="preset" value="original"> Original</label></div>
+        <div id="switches">${FW.RULES.map(r=>`<label class="sw ${r.locked?'locked':''}"><input type="checkbox" data-rule="${r.id}" ${r.locked||!r.optional?'checked':''} ${r.locked?'disabled':''}><span><b>${r.id} · ${r.name}</b>${r.locked?' (base game)':r.optional?' (optional)':''}<small>${r.desc}</small></span></label>`).join('')}</div>
+        <h2>Difficulty</h2>
+        <div class="diff">${Object.entries(FW.DIFFICULTY).map(([k,d])=>`<label><input type="radio" name="diff" value="${k}" ${k==='normal'?'checked':''}><span><b>${d.name}</b><small>${d.label}</small></span></label>`).join('')}</div>
+        <label class="sw"><input type="checkbox" id="hide" checked><span><b>Pass-and-play privacy</b><small>Hide hands and roles until each player taps in.</small></span></label>
+      </section>
+    </div>
+    <div class="go"><button class="primary big" id="start">Start mission</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
+    <p class="fine">Crew names are placeholders. Prototype • one device, pass-and-play • stand-in art • online and turn-by-turn play come next.</p>
+  </div>`;
+  let n = 4;
+  const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${c.animal}</small></div>`).join(''); };
+  crew();
+  $$('.count button').forEach(b=>b.onclick=()=>{ n=+b.dataset.n; $$('.count button').forEach(x=>x.classList.toggle('on',x===b)); crew(); });
+  $$('input[name=preset]').forEach(r=>r.onchange=()=>{ const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
+  $('#start').onclick = () => {
+    const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
+    const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
+    app.settings.hideHands = $('#hide').checked;
+    startGame({players, rules, difficulty: $('input[name=diff]:checked').value});
+  };
+  const gather = () => { const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
+    const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
+    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0}; };
+  const bo = $('#online'); if(bo) bo.onclick = async () => { bo.disabled = true; bo.textContent = 'Creating…';
+    try{ const code = await FW.net.create(gather()); location.hash = 'g='+code; openOnline(code, true); }
+    catch(e){ bo.disabled = false; bo.textContent = 'Create online game'; toast('Could not create the game: '+e.message, 'bad'); } };
+  const bj = $('#join'); if(bj) bj.onclick = () => { const m = modal(`<h2>Join an online game</h2><p>Type the 5-letter game code, or just open the game link you were sent.</p><input id="jcode" maxlength="5" autocapitalize="characters" style="font-size:22px;letter-spacing:.2em;text-transform:uppercase;width:10em"><div class="choices"><button class="primary" id="jgo">Join</button></div>`, {nomin:true});
+    $('#jgo',m).onclick = () => { const code = $('#jcode',m).value.trim().toUpperCase(); if(code.length!==5) return toast('Game codes have 5 letters.','bad'); closeModal(); location.hash = 'g='+code; openOnline(code, true); }; };
+  $('#tut').onclick = () => { app.settings.hideHands = false; startGame({players: FW.COLORS.slice(0,3).map(c=>({name:c.crew,color:c.id})), rules:{C3:true,C4:true,C5:true,C6:true}, difficulty:'easy', seed: 7}); startTutorial(); };
+  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.viewer=null; render(); };
+}
+function startGame(opts){
+  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0;
+  app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date().toISOString(), t0:Date.now(), opts, moves:[], undos:0};
+  app.s = FW.newGame(opts); app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null;
+  save(); render();
+}
+
+// ---------- online: open a game, seats lobby ----------
+async function openOnline(code, showSeats){
+  document.body.className = 'setup-mode';
+  $('#app').innerHTML = `<div class="setup"><header class="hero"><h1>FAREWELL</h1><p>Connecting to game ${esc(code)}…</p></header></div>`;
+  try{
+    const g = await FW.net.peek(code);
+    if(!g){ toast('No game with code '+code+'.', 'bad'); location.hash=''; return setupScreen(); }
+    app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null; app.s = null; app.lobbyShown = !showSeats;
+    let first = true;
+    await FW.net.open(code, what => {
+      const N = FW.net; app.s = N.state;
+      const recs = N.records||[];
+      app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date(recs[0]?recs[0].t:Date.now()).toISOString(), t0:recs[0]?recs[0].t:Date.now(), opts:N.game.opts, online:code,
+        moves:recs.map(r=>{ try{ return {m:JSON.parse(r.m), t:r.t-(recs[0].t)}; }catch(e){ return null; } }).filter(Boolean), undos:0};
+      if(first && N.game){ first = false; if(showSeats || !N.mySeats.length){ render(); return lobbyModal(); } }
+      if(!app.s) return;
+      if(what==='seats' && $('#lobby')) lobbyModal();
+      if($('#modal') && !$('#lobby') && !$('#modal.min')){ const pr = FW.prompt(app.s); if(pr.player==null || remote(pr.player)) closeModal(); }
+      app.lastModalHistory = app.s.history;
+      render();
+    });
+  }catch(e){ toast('Online play failed: '+e.message, 'bad'); location.hash=''; setupScreen(); }
+}
+function lobbyModal(){
+  const N = FW.net, s = app.s; if(!N.game) return;
+  const seats = N.game.seats||{}; const players = N.game.opts.players;
+  const link = N.link(N.code);
+  const m = modal(`<div id="lobby"><h2>Online game ${esc(N.code)}</h2>
+    <p>Send this link to the other players. Everyone opens it, takes their seat, and plays from their own phone or computer, live or one turn at a time. Several people can share one device: take more than one seat here and the game hides each hand until that player taps “I’m …”.</p>
+    <div class="linkrow"><input readonly value="${esc(link)}" id="lk"><button class="ghost" id="lcopy">Copy link</button></div>
+    <ul class="seats">${players.map((p,i)=>{ const st = seats[i]; const mine = st && st.uid===N.uid; const hex = FW.COLORS.find(c=>c.id===p.color).hex;
+      return `<li style="--pc:${hex}">${FW.meeple(hex,28,p.name)}<b>${esc(p.name)}</b><span class="who">${mine?'on this device':st?'on another device':'open'}</span>${mine?`<button class="ghost sm" data-rel="${i}">Leave seat</button>`:st?'':`<button class="primary sm" data-claim="${i}">Take seat</button>`}</li>`; }).join('')}</ul>
+    <div class="choices"><button class="primary" id="lgo" ${N.mySeats.length?'':'disabled'}>${N.mySeats.length?'Go to the game':'Take a seat to play'}</button><button class="ghost" id="lwatch">Just watch</button></div>
+    <p class="fine">Online games can’t be undone. Hidden cards are hidden on screen, but this is a friendly-play prototype: a determined player could peek with developer tools.</p></div>`, {cls:'wide', nomin:true});
+  $('#lcopy',m).onclick = () => { const i = $('#lk',m); i.select(); try{ navigator.clipboard.writeText(link).then(()=>toast('Link copied.'), ()=>{ document.execCommand('copy'); toast('Link copied.'); }); }catch(e){ document.execCommand('copy'); toast('Link copied.'); } };
+  $$('[data-claim]',m).forEach(b=>b.onclick=()=>{ b.disabled = true; N.claim(+b.dataset.claim, players[+b.dataset.claim].name).catch(e=>{ toast(e.message==='taken'?'Someone just took that seat.':'Could not take the seat: '+e.message,'bad'); b.disabled=false; }); });
+  $$('[data-rel]',m).forEach(b=>b.onclick=()=>N.release(+b.dataset.rel));
+  $('#lgo',m).onclick = () => { closeModal(); app.viewer = null; render(); };
+  $('#lwatch',m).onclick = () => { closeModal(); render(); };
+}
+
+// ---------- main render ----------
+function render(){
+  const s = app.s; if(!s){ setupScreen(); return; }
+  document.body.className = 'game-mode';
+  const pr = FW.prompt(s);
+  const who = actor();
+  const ck = (pr.type==='turn'||pr.type==='submit') ? `${s.phase}.${s.round}.${pr.type}.${who}` : null;
+  if(ck && ck!==app.lastChime && !s.over && !remote(who)){ app.lastChime = ck; FW.sound.chime(); }
+  if(FW.net.on){ const mine = who!=null && !remote(who) && !s.over; document.title = (mine?'● Your turn · ':'')+'Farewell'; }
+  if(!$('#game')){ $('#app').innerHTML = gameShell(); window.scrollTo(0,0); }
+  $('#topbar').innerHTML = topbar(s, pr);
+  $('#boardwrap .scaler').innerHTML = FW.boardHTML(s) + submitPile(s);
+  $('#players').innerHTML = s.players.map((p,i)=>playerCard(s,p,i,who)).join('');
+  $('#gc').innerHTML = gcPanel(s);
+  $('#upgrades').innerHTML = `<div class="phead"><h3>Upgrades for sale</h3><button class="ghost sm" id="b-hideupg">${app.settings.upgHidden?'Show':'Hide'}</button></div><div class="row" ${app.settings.upgHidden?'hidden':''}>${s.upgradeRow.map((id,k)=>FW.upgradeCard(id,s,who!=null?s.players[who]:null,{cls:'sm'})).join('')}</div>${s.upgrades.length?`<div class="built">Built (each sits on the room it improves; hover the gear on the board): ${s.upgrades.map(id=>esc(H.upg(id).name)).join(', ')}</div>`:''}`;
+  $('#log').innerHTML = s.log.slice(-60).reverse().map(l=>`<div class="l ${l.kind}"><span>${l.r}</span>${esc(l.text)}</div>`).join('');
+  if(pr.type==='turn'){ const r = s.players[pr.player].round; const ks = ['astro','gc','robot','air'].filter(k=>r[k]>0); if(!ks.includes(app.token)) app.token = ks[0]||null; }
+  fitBoard(); fitGC(); syncLayer();
+  wireBoard(); wireZoom();
+  app.holdPrompts = !!app.cl || !!(s.cleanup && app.seenCleanup!==s.cleanup.key);
+  $('#b-hideupg').onclick = () => { app.settings.upgHidden = !app.settings.upgHidden; save(); render(); };
+  renderDock(s, pr, who);
+  padForDock();
+  if(app.tutorial) tutorialStep();
+  if(s.over) return showEnd(s);
+  // reveal modal once per round
+  const rk = `${s.phase}.${s.round}`;
+  if(s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !s.queue.length){ app.seenReveal = rk; save(); revealOnBoard(s); }
+  // end-of-round walkthrough, once per round
+  if(s.cleanup && app.seenCleanup!==s.cleanup.key){ app.seenCleanup = s.cleanup.key; save(); playCleanup(s); }
+  else if(app.cl && app.cl.s===s) applyCleanup(app.cl.i, true);
+}
+function gameShell(){
+  return `<div id="game"><div id="topbar"></div>
+    <div class="layout"><main><div class="bzoom">${zoomCtl('board')}</div><div id="boardwrap"><div id="boardsizer"><div class="scaler"></div></div></div>
+      <div class="under"><div id="gc" class="panel"></div><div id="upgrades" class="panel"></div></div></main>
+      <aside><div id="players"></div><details class="panel" id="logbox"><summary>Mission log</summary><div id="log"></div></details></aside></div>
+    <div id="dock"></div></div>`;
+}
+function topbar(s, pr){
+  const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
+  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
+  <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+}
+function playerCard(s, p, i, who){
+  const owned = H.tokensOwned(s,p); const r = p.round;
+  const isTurn = (s.step==='actions' && s.turn===i) || (FW.prompt(s).player===i);
+  const toks = r ? `${'<i class="tk a"></i>'.repeat(r.astro)}${'<i class="tk g"></i>'.repeat(r.gc)}${'<i class="tk ro"></i>'.repeat(r.robot)}${'<i class="tk air"></i>'.repeat(r.air)}` : '';
+  const hp = Math.max(0,p.health)/p.maxHealth*100;
+  const sub = s.step==='events' ? (i in s.submissions ? '<span class="pill ok">submitted</span>' : (owned&&p.hand.length?'<span class="pill">choosing…</span>':'')) : '';
+  return `<div class="pcard ${isTurn?'turn':''} ${owned?'':'out'}" style="--pc:${colorHex(p)}">
+    <div class="ph1">${FW.meeple(colorHex(p),26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>${animal(p)} • ${FW.COLORS.find(c=>c.id===p.color).name} crew${p.character?` • ${esc(FW.CHARACTERS.find(c=>c.id===p.character).name)}`:''}</small></div>${sub}${i===s.startPlayer?'<span class="pill sp" title="Starting player">1st</span>':''}</div>
+    <div class="hp"><div class="hpbar" style="width:${hp}%;background:${p.health<=1?'#E5484D':p.health<=4?'#F6B27A':'#2BB3A8'}"></div><span>Health ${p.health}/${p.maxHealth}</span></div>
+    <div class="res">${RES.map(x=>`<span class="rc">${FW.cube(x,18)}${p.res[x]}</span>`).join('')}<span class="rc">${FW.tokenIcon('R',16)}${p.R}</span><span class="rc">${FW.tokenIcon('P',16)}${p.P}</span></div>
+    <div class="meta"><span title="Tokens: ${owned} on the crew">Crew ${owned}${p.dead?` • ${p.dead} dead`:''}${p.sentHome?` • ${p.sentHome} home`:''}</span><span>Hand ${p.hand.length}</span></div>
+    ${scoreTracks(p)}
+    ${toks?`<div class="toks" title="Tokens left this round">${toks}</div>`:''}
+  </div>`;
+}
+// Player board (PlayerB crew ID card): four score tracks with the rulebook point bands printed under them.
+const TRK = [['Upgrades','upgradesBuilt',[-1,1,2,3,4]],['Repairs','repairs',[-1,1,1,2,3,3,4]],['Papers','papers',[-1,-1,-1,1,2,2,3,3,3,4]],['Spacewalks','spacewalks',[-1,1,1,2,2,3,4]]];
+const PTC = {'-1':'#7A2E35',1:'#4A4E57',2:'#6B5E3A',3:'#8C7426',4:'#B8901E'};
+function scoreTracks(p){
+  return `<div class="strk">${TRK.map(([nm,key,pts])=>{ const v = Math.min(p[key]||0, pts.length-1);
+    return `<div class="srow" title="${nm}: ${p[key]||0} (${pts[v]<0?'−1':'+'+pts[v]} point${Math.abs(pts[v])===1?'':'s'})"><span class="sn">${nm}</span><span class="scells">${pts.map((pt,k)=>`<i class="${k===v?'on':''}" style="--b:${PTC[pt]}">${k===pts.length-1?k+'+':k}</i>`).join('')}</span><b class="spts">${pts[v]<0?'−1':'+'+pts[v]}</b></div>`; }).join('')}</div>`;
+}
+function gcPanel(s){
+  // Ground Control console Shawna picked (GCConsole2): a 1400x660 flight control room seen from above, scaled like the board.
+  const G = FW.GC7 || {spaces:{}, icons:{}, cubes:{}}; const spaces = H.gcSpaces(s);
+  const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(colorHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
+  const closed = sp => s.flags.closed && s.flags.closed[sp];
+  const main = ['lobby','food','robot','draw1'].filter(sp=>spaces.includes(sp)&&G.spaces[sp]);
+  const tile = (sp,i) => { const g = G.spaces[sp];
+    const extra = sp==='robot' ? `<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
+    return `<button class="gcs g7 space ${closed(sp)?'closed':''}" data-space="${sp}" style="left:${50+i*262}px${i>=10?';top:500px':''}"><span class="band" style="background:${g.color}"></span>
+      <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
+      <span class="formula">${g.formula}</span>${extra}
+      <span class="spot" style="border-color:${g.color}">${occ(sp)}</span></span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
+  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const top = Math.min(15, Math.max(11, goals[2], s.funding));
+  let cells=''; for(let v=1; v<=top; v++){ const gi = goals.indexOf(v);
+    cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
+  // events that hit the station each round: phase + difficulty shift (Normal 2/3/4)
+  const evN = p => Math.max(1, p + FW.DIFFICULTY[s.difficulty].eventsExtra);
+  const ph = [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${[1,2,3].map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span>goal <em>${FW.money(goals[p-1])}</em><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
+  const lights = [1,2,3].map(n=>`<span class="light ${s.rocket.pos===n?'on':''}"><b>${n}</b><small>${['VAB','Pad','Docked'][n-1]}</small></span>`).join('');
+  // Load: default = one tile with a spot per element (rulebook loading); option C3 = a single Load space (choose orders)
+  const lt = G.spaces.load || {color:'#F08A3C', icon:''};
+  const loadTile = s.rules.C3
+    ? `<button class="gcs g7 space ${closed('load')?'closed':''}" data-space="load" style="left:50px;top:500px;width:520px;height:150px"><span class="band" style="background:${lt.color}"></span><span class="gin"><span class="thead"><span class="ticon" style="background:${lt.color}">${lt.icon}</span><b>Load</b><small class="lsub">Option: choose which face-up orders go on the rocket</small></span><span class="formula">${lt.formula||''}</span><span class="spot" style="border-color:${lt.color}">${occ('load')}</span></span></button>`
+    : `<div class="gcs g7 loadtile" style="left:50px;top:500px;width:520px;height:150px"><span class="band" style="background:${lt.color}"></span><span class="gin"><span class="thead"><span class="ticon" style="background:${lt.color}">${G.icons.crate||lt.icon}</span><b>Load</b><small class="lsub">put cubes on the rocket at the VAB</small></span>
+        <span class="lspots">${['O','H','C','Al','Au'].map(k=>`<button class="lspot space ${closed('res_'+k)?'closed':''}" data-space="res_${k}" title="Load ${k}: every face-up order showing ${k}" style="--cc:${k==='C'?'#8A8F99':FW.RES_INFO[k].front}">${H.occupants(s,'res_'+k).length?occ('res_'+k):(G.cubes20||G.cubes)[k]||''}<small>${k}</small></button>`).join('')}<small class="lnote">Take a color: every face-up order showing it becomes cubes on the rocket (two-color cards load whole).</small></span></span></div>`;
+  const launchTile = G.spaces.launch ? tile('launch', 0).replace('style="left:50px', 'style="left:586px;top:500px;height:150px') : '';
+  return `<div class="gc7">${zoomCtl('gc')}
+    <div id="gcwrap"><div id="gcsizer"><div class="gcstage">
+      ${G.floor||''}
+      <div class="gchdr"><h3>GROUND CONTROL</h3><small>Flight control room, seen from above · each player has 1 Ground Control token per round</small></div>
+      <div class="screen2" style="left:50px;top:118px;width:240px;transform:rotate(-5deg)"><span class="slabel">LOBBY</span>
+        <div class="lob"><span class="ltray">${G.icons.flask16||''}<b>${s.gcSupply.R}</b>${G.icons.star16||''}<b>${s.gcSupply.P}</b></span><small>Lobby tray: Research and Publicity from the Comm Link wait here.</small></div></div>
+      <div class="screen2 mainscr" style="left:306px;top:104px;width:788px"><span class="slabel">MAIN SCREEN</span>
+        <div class="fhead2">${G.icons.coin||''}<span>FUNDING ($100M) · PHASES AND ROUNDS</span><b>Crew has ${FW.money(s.funding)}</b></div>
+        <div class="fund2">${cells}</div><div class="phs2">${ph}</div></div>
+      <div class="screen2" style="left:1110px;top:118px;width:240px;transform:rotate(5deg)"><span class="slabel">ROCKET</span>
+        <div class="rk">${G.rocket||''}<b>Rocket · ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.food?` · ${s.rocket.food} food`:''}</b></div><div class="lights">${lights}</div></div>
+      ${main.map(tile).join('')}
+      <button class="gcs tray7" id="b-orders"><span class="thead">${G.icons.inbox||''}<b>Orders</b></span>
+        <span class="orow"><span class="oslot">${s.orders.length?`<b>${s.orders.length}</b>`:''}ORDERS</span><small>${s.orders.length} card${s.orders.length===1?'':'s'} from the Comm Link, laid face up so everyone sees what is ordered. Tap to look.</small></span></button>
+      ${loadTile}${launchTile}
+      <div class="gcfoot2">Upgrade market and robot dock sit beside the board.<br>Rocket holds ${H.capacity(s)} cubes. Orders that do not fit wait for the next flight.<br>Launch is always its own space: the rocket never flies by itself.</div>
+    </div></div></div>
+    <details class="rocketbox"><summary>Rocket cargo</summary><div class="rbin">${FW.rocketHTML(s)}<div><p>${['At the VAB','On the launch pad','Docked at the Supply Ship'][s.rocket.pos-1]}. ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.waitingFood?`, ${s.rocket.waitingFood} food waiting for the next flight`:''}.</p><p class="fine">Load at the VAB, then Launch: the rocket docks at the Supply Ship at the end of that round.</p></div></div></details>
+  </div>`;
+}
+// zoom (+ / − / fit) for the station board and Ground Control, remembered in settings
+function zoomOf(w){ return ((app.settings.zoom||{})[w]) || 1; }
+function zoomCtl(w){ return `<div class="zoomctl" data-zoom="${w}"><button class="ghost sm" data-zz="-" aria-label="Zoom out">−</button><button class="ghost sm" data-zz="fit" aria-label="Fit to screen">Fit</button><button class="ghost sm" data-zz="+" aria-label="Zoom in">+</button></div>`; }
+function wireZoom(){
+  $$('[data-zoom] [data-zz]').forEach(b=>b.onclick=()=>{ const w = b.closest('[data-zoom]').dataset.zoom; const z = app.settings.zoom = app.settings.zoom || {};
+    const v = zoomOf(w); z[w] = b.dataset.zz==='fit' ? 1 : Math.max(0.6, Math.min(2.5, +(v * (b.dataset.zz==='+'?1.25:0.8)).toFixed(3)));
+    save(); fitBoard(); fitGC(); syncLayer(); });
+  $$('#boardwrap, #gcwrap').forEach(el=>{ if(el.dataset.wz) return; el.dataset.wz = 1;
+    el.addEventListener('wheel', e=>{ if(!e.ctrlKey) return; e.preventDefault(); const w = el.id==='gcwrap'?'gc':'board'; const z = app.settings.zoom = app.settings.zoom||{}; z[w] = Math.max(0.6, Math.min(2.5, zoomOf(w)*(e.deltaY<0?1.1:0.9))); fitBoard(); fitGC(); syncLayer(); clearTimeout(app.zsave); app.zsave = setTimeout(save, 400); }, {passive:false}); });
+}
+function fitGC(){
+  const wrap = $('#gcwrap'), sc = $('#gcwrap .gcstage'); if(!wrap||!sc) return;
+  const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/1400, w<700 ? 0.5 : 0)) * zoomOf('gc');
+  sc.style.transform = `scale(${k})`; wrap.style.height = (680*k)+'px'; wrap.classList.toggle('pan', 1400*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (1400*k)+'px';
+}
+window.addEventListener('resize', ()=>{ if(app.s) fitGC(); });
+
+// ---------- board scaling and wiring ----------
+function fitBoard(){
+  const wrap = $('#boardwrap'), sc = $('#boardwrap .scaler'); if(!wrap||!sc) return;
+  const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/1400, w<700 ? 0.5 : 0)) * zoomOf('board');
+  sc.style.transform = `scale(${k})`; wrap.style.height = (1000*k)+'px'; sc.parentElement.classList.toggle('pan', 1400*k > w+1); const sz = $('#boardsizer'); if(sz) sz.style.width = (1400*k)+'px';
+}
+window.addEventListener('resize', ()=>{ if(app.s){ fitBoard(); syncLayer(); } });
+function wireBoard(){
+  const s = app.s; const who = actor();
+  const pr = FW.prompt(s);
+  const myTurn = pr.type==='turn' && !needPass(who);
+  const avail = (myTurn && app.token) ? FW.availableSpaces(s, who, app.token) : [];
+  const r = myTurn ? s.players[who].round : null;
+  const now = `${s.phase}.${s.round}`;
+  const canWalk = myTurn && r && r.air>0 && FW.availableSpaces(s, who, 'air').includes('spacewalk') && s.airlock.some(a=>a.player===who && a.since!==now);
+  $$('[data-space]').forEach(el=>{
+    const sp = el.dataset.space; if(!sp) return;
+    el.classList.toggle('avail', sp==='walk' ? canWalk : avail.includes(sp));
+    el.onclick = (e) => {
+      e.stopPropagation();
+      if(sp==='walk'){ if(canWalk){ app.token='air'; return spacewalkModal(who); } return showSpaceInfo(sp); }
+      if(avail.includes(sp)) return chooseSpace(sp);
+      // a glowing space for another of your tokens: switch to that token
+      if(myTurn){ const k = ['astro','robot','gc'].find(k=>r[k]>0 && FW.availableSpaces(s, who, k).includes(sp)); if(k){ app.token = k; return chooseSpace(sp); } }
+      showSpaceInfo(sp);
+    };
+  });
+  $$('[data-stack]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); const sys=el.dataset.stack; modal(`<h2>Ongoing ${sys==='solar'?'solar':sys==='o2'?'O₂':'H₂O'} events</h2><div class="cards">${s.stacks[sys].map(id=>FW.eventCard(id)).join('')}</div>`, {cls:'wide'}); });
+  const b = id => $('#'+id);
+  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
+  const bo = b('b-orders'); if(bo) bo.onclick = () => modal(`<h2>Orders pile (face up)</h2><p>These cards become cubes on the rocket when loaded at Ground Control.</p><div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'sm'})).join('')||'<p>No orders yet.</p>'}</div>`, {cls:'wide'});
+}
+function showSpaceInfo(sp){
+  const i = FW.SPACE_INFO[sp] || (sp==='walk'?{name:'Space Walk', text:'Reached from the Airlock: tokens that entered last round may spacewalk to fix solar arrays and each take 1 Research, 1 Publicity and a cube.'}:null);
+  const why = spaceReason(sp);
+  if(i) toast(`${i.name}: ${why || i.text}`, why?'bad':'');
+}
+// Why the current player can't use a space right now (null when they can, or when it isn't their turn).
+function spaceReason(sp){
+  const s = app.s, pr = FW.prompt(s); if(pr.type!=='turn') return null;
+  const who = pr.player; if(needPass(who)) return null;
+  const r = s.players[who].round, now = `${s.phase}.${s.round}`;
+  if(sp==='walk'){
+    if(!(r.air>0) || !s.airlock.some(a=>a.player===who && a.since!==now)) return 'Only crew who entered the Airlock in an earlier round can spacewalk.';
+    if(s.flags.airlockBroken) return 'The Airlock is broken this round.';
+    return null;
+  }
+  const isGC = H.gcSpaces(s).includes(sp);
+  const kind = isGC ? 'gc' : (app.token==='robot' ? 'robot' : 'astro');
+  const names = {gc:'Ground Control token', astro:'astronaut', robot:'robot'};
+  if(!(r[kind]>0)) return isGC ? 'You have used your Ground Control token this round.' : `You have no ${names[kind]} left this round.`;
+  return FW.spaceWhy(s, sp, who, kind);
+}
+
+// ---------- the dock (bottom bar: whatever the current player must do) ----------
+function padForDock(){ const d = $('#dock'); const l = $('.layout'); if(d && l) l.style.paddingBottom = (d.offsetHeight + 24) + 'px'; }
+window.addEventListener('resize', ()=>{ if(app.s) padForDock(); });
+// tokens this player has used this round (for the dimmed meeples in the dock)
+function usedTokens(s, i){
+  const u = {astro:0, gc:0, robot:0}; const now = `${s.phase}.${s.round}`;
+  Object.entries(s.board).forEach(([sp, occ])=>(occ||[]).forEach(o=>{ if(o.player!==i) return; if(o.kind==='robot') u.robot++; else if(o.kind==='gc') u.gc++; else if(o.kind==='astro' && sp!=='walk') u.astro++; }));
+  s.airlock.forEach(a=>{ if(a.player===i && a.since===now) a.kind==='robot' ? u.robot++ : u.astro++; });
+  return u;
+}
+function snapTo(k){
+  const target = k==='gc' ? $('#gc') : k==='air' ? ($('[data-tile="walk"]')||$('#boardwrap')) : $('#boardwrap');
+  if(target) target.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block: k==='air'?'center':'start'});
+}
+function renderDock(s, pr, who){
+  const d = $('#dock');
+  if(s.over){ d.innerHTML=''; return; }
+  if(pr.type!=='turn' && pr.type!=='submit' && app.holdPrompts){
+    d.innerHTML = `<div class="dock-head"><b>Round summary</b><small>Watch the end-of-round steps on the board, then press Continue.${pr.player!=null?` ${esc(s.players[pr.player].name)} has a decision next.`:''}</small></div>`;
+    return;
+  }
+  if(remote(who)){
+    const p = s.players[who]; const seat = (FW.net.game.seats||{})[who];
+    const waitingOn = pr.type==='submit' ? pr.players.map(j=>esc(s.players[j].name)).join(', ') : esc(p.name);
+    d.innerHTML = `<div class="pass" style="--pc:${colorHex(p)}">${FW.meeple(colorHex(p),34)}<div><b>Waiting for ${waitingOn}</b><small>${seat?`Playing on another device. You’ll hear the chime when it’s your turn. You can close this page and come back with the game link.`:`Nobody has taken this seat yet. Share the game link, or take the seat here.`}</small></div>${seat?'':`<button class="primary" id="b-take">Play ${esc(p.name)} here</button>`}</div>`;
+    const bt = $('#b-take'); if(bt) bt.onclick = () => FW.net.claim(who, s.players[who].name).catch(e=>toast('Could not take the seat: '+e.message,'bad'));
+    return;
+  }
+  if(needPass(who)){
+    const p = s.players[who];
+    d.innerHTML = `<div class="pass" style="--pc:${colorHex(p)}">${FW.meeple(colorHex(p),34)}<div><b>Pass the device to ${esc(p.name)}</b><small>${pr.type==='submit'?'Time to secretly choose an event card.':pr.type==='turn'?'It’s your turn to place a token.':'You have a decision to make.'}</small></div><button class="primary" id="b-iam">I’m ${esc(p.name)}</button></div>`;
+    $('#b-iam').onclick = () => { app.viewer = who; render(); };
+    return;
+  }
+  const p = who!=null ? s.players[who] : null;
+  const hideBtn = p && p.hand.length ? `<button class="ghost sm" id="b-hidehand">${app.settings.handHidden?'Show cards':'Hide cards'}</button>` : '';
+  const mine = (p ? `<button class="ghost sm" id="b-mine">My role${p.character?' & specialty':''}</button>` : '') + hideBtn;
+  if(pr.type==='submit'){
+    if(!p.hand.includes(app.pick)) app.pick = null;
+    const n = s.phase+FW.DIFFICULTY[s.difficulty].eventsExtra;
+    d.innerHTML = `<div class="dock-head"><b>${esc(p.name)}: pick an event card to submit face down</b><small>Hover a card to see it big. All submitted cards plus one from the deck are shuffled, and ${n} of them hit the station (Phase ${['I','II','III'][s.phase-1]}: ${n} events a round).</small>
+      <span class="dock-btns">${mine}<button class="primary" id="b-submit" ${app.pick?'':'disabled'}>${app.pick?`Submit ${esc(H.ev(app.pick).title)}`:'Select a card'}</button></span></div>
+      <div class="hand">${p.hand.map(id=>FW.eventCard(id,{cls:'pickable'+(id===app.pick?' sel':'')})).join('')}</div>`;
+    $$('#dock .hand .card').forEach(c=>c.onclick=()=>{ const id=+c.dataset.card; app.pick = app.pick===id ? null : id; renderDock(s, pr, who); padForDock(); });
+    $('#b-submit').onclick = () => { const id = app.pick; if(!id) return; app.pick = null; act({type:'submit', player:who, card:id}); if(app.settings.hideHands){ app.viewer=null; render(); } };
+  } else if(pr.type==='turn'){
+    const r = p.round, u = usedTokens(s, who), col = colorHex(p);
+    const kinds = [['astro','Astronauts',r.astro,u.astro],['gc','Ground Control',r.gc,u.gc],['robot','Robot',r.robot,u.robot],['air','In the Airlock',r.air,0]].filter(k=>k[2]+k[3]>0);
+    const live = kinds.filter(k=>k[2]>0).map(k=>k[0]);
+    if(!app.token || !live.includes(app.token)) app.token = live[0]||null;
+    const icon = (k, on) => k==='gc' ? FW.gcToken(col, 34, p.name) : k==='robot' ? FW.robotIcon(30) : k==='air' ? `<span class="airtok">${FW.meeple(col,30,p.name)}</span>` : FW.meeple(col, 32, p.name);
+    const groups = kinds.map(([k,lab,left,used])=>`<button class="tokgrp ${app.token===k?'on':''} ${left?'':'spent'}" data-tok="${k}" ${left?'':'disabled'} title="${lab}: ${left} left${used?`, ${used} used`:''}">
+      <span class="tkicons">${Array.from({length:left},()=>`<span class="tki">${icon(k)}</span>`).join('')}${Array.from({length:used},()=>`<span class="tki used">${icon(k)}</span>`).join('')}</span><small>${lab} · ${left} left</small></button>`).join('');
+    d.innerHTML = `<div class="dock-head"><b style="color:${col}">${esc(p.name)}’s turn</b><small>Pick a token, then tap a glowing space. Hover a dark space to see why it is closed.</small>${mine}</div>
+      <div class="tokrow">${groups}
+      ${app.token==='air'?'<button class="primary" id="b-walk">Spacewalk</button><button class="ghost" id="b-exit">Leave the airlock</button>':''}
+      ${(s.patchCards[who]>0 && Object.values(s.holes).some(x=>x))?'<button class="ghost" id="b-patch">Use Patch card</button>':''}
+      <button class="ghost" id="b-pass">Pass</button></div>
+      <div class="hand">${p.hand.map(id=>FW.eventCard(id)).join('')}</div>`;
+    $$('[data-tok]').forEach(b=>b.onclick=()=>{ app.token=b.dataset.tok; render(); snapTo(app.token); });
+    $('#b-pass').onclick = () => confirmBox('Pass for the rest of the round?', 'All your remaining tokens go unused this round.', ()=>act({type:'pass', player:who}));
+    const bw = $('#b-walk'); if(bw) bw.onclick = () => spacewalkModal(who);
+    const be = $('#b-exit'); if(be) be.onclick = () => exitModal(who);
+    const bp = $('#b-patch'); if(bp) bp.onclick = () => { const open=[1,2,3,4].filter(n=>s.holes[n]); const m = modal(`<h2>Use your Patch card</h2><p>Seal one hole for free. This is not an action.</p><div class="choices">${open.map(n=>`<button class="ghost" data-h="${n}">Hole ${n}</button>`).join('')}</div>${okRow()}`); pickConfirm(m,'h',v=>`Seal hole ${v}`, v=>{ closeModal(); act({type:'usePatch', player:who, hole:+v}); }); };
+  } else {
+    d.innerHTML = `<div class="dock-head"><b>${esc(p.name)}: ${esc(pr.why||'decide')}</b>${mine}</div>`;
+    promptModal(s, pr);
+  }
+  d.classList.toggle('handhidden', !!app.settings.handHidden);
+  const bh = $('#b-hidehand'); if(bh) bh.onclick = () => { app.settings.handHidden = !app.settings.handHidden; save(); renderDock(app.s, FW.prompt(app.s), actor()); padForDock(); };
+  const bm = $('#b-mine'); if(bm) bm.onclick = () => modal(`<h2>${esc(p.name)}’s secret cards</h2><div class="cards">${FW.roleCard(p.role)}${p.character?FW.charCard(p.character):''}</div><p class="fine">Keep your role secret. It changes how you score.</p>`, {cls:'wide'});
+}
+function confirmBox(title, body, yes){
+  const m = modal(`<h2>${title}</h2><div class="cbody">${body}</div><div class="choices"><button class="primary" id="c-yes">Confirm</button><button class="ghost" data-close>Cancel</button></div>`, {nomin:true});
+  $('#c-yes', m).onclick = () => { closeModal(); yes(); };
+}
+
+// ---------- prompts (queue) ----------
+function stepperRow(prefix, max, label, p){ return RES.filter(r=>max(r)>0).map(r=>stepper(prefix+r, 0, 0, max(r), FW.cube(r,18))).join(''); }
+function wishModal(i){
+  const s = app.s, p = s.players[i]; const list = (s.wishes[i]||[]).slice();
+  const m = modal(`<h2>${esc(p.name)}: unloading wish list</h2><p>Tap cubes in the order you want them. When the rocket is unloaded, your picks are taken from this list automatically (a cube that has run out is skipped). When the list runs out, you are asked.</p>
+    ${wallet(p)}${cubePicker('w')}<div class="wishlist" id="wl"></div>
+    <div class="choices"><button class="ghost" id="w-clear">Clear</button><button class="primary" id="w-ok">Save wish list</button></div>`, {cls:'wide'});
+  const draw = () => { $('#wl',m).innerHTML = list.length ? list.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${k+1}. ${FW.cube(c,20)}</button>`).join('')+'<span class="fine">then ask me</span>' : '<span class="fine">Empty: you will be asked for every pick.</span>';
+    $$('[data-k]',m).forEach(b=>b.onclick=()=>{ list.splice(+b.dataset.k,1); draw(); }); };
+  draw();
+  $$('.cp',m).forEach(b=>b.onclick=()=>{ if(list.length<30){ list.push(b.dataset.cube); draw(); } });
+  $('#w-clear',m).onclick = () => { list.length = 0; draw(); };
+  $('#w-ok',m).onclick = () => { closeModal(); act({type:'wish', player:i, list}); toast('Wish list saved.'); };
+}
+function promptModal(s, q){
+  const p = s.players[q.player];
+  const send = extra => { closeModal(); act(Object.assign({type:'answer', player:q.player}, extra)); };
+  const W = wallet(p);
+  if(q.type==='gainCube'){ const m = modal(`<h2>${esc(p.name)}: take a cube</h2><p>${esc(q.why)}</p>${W}${cubePicker('c')}${okRow()}`, {closable:false}); pickConfirm(m,'cube',c=>`Take 1 ${c}`, c=>send({cube:c})); }
+  else if(q.type==='loseCube'){ const m = modal(`<h2>${esc(p.name)}: lose a cube</h2><p>${esc(q.why)}</p>${W}${cubePicker('c',{disabled:r=>!p.res[r], count:r=>`you have ${p.res[r]}`})}${okRow()}`, {closable:false}); pickConfirm(m,'cube',c=>`Lose 1 ${c}`, c=>send({cube:c})); }
+  else if(q.type==='supplyPick'){
+    const order = q.order.map(j=>esc(s.players[j].name)).join(' → ');
+    const m = modal(`<h2>${esc(p.name)}: take a cube from the rocket</h2><p>${q.left} pick(s) left this turn, 3 per turn, going round until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes remain.</p>${W}${cubePicker('c',{disabled:r=>!s.rocket.cargo[r], count:r=>`${s.rocket.cargo[r]||0} on board`})}${okRow('Confirm', '<button class="ghost" id="b-wish">Set a wish list (skip the questions)</button>')}`, {closable:false});
+    pickConfirm(m,'cube',c=>`Take 1 ${c}`, c=>send({cube:c})); $('#b-wish',m).onclick = () => wishModal(q.player); }
+  else if(q.type==='keepOne'){ const m = modal(`<h2>${esc(p.name)}: keep one card</h2><p>The others are discarded.</p><div class="cards">${q.cards.map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div>${okRow()}`, {closable:false, cls:'wide'}); pickConfirm(m,'card',id=>`Keep ${H.ev(+id).title}`, id=>send({card:+id})); }
+  else if(q.type==='discard' || q.type==='phaseDiscard'){
+    const need = q.type==='discard' ? Math.min(q.count,p.hand.length) : p.hand.length-3; const sel = new Set();
+    const m = modal(`<h2>${esc(p.name)}: discard ${need} card(s)</h2><p>${esc(q.why)}</p><div class="cards">${p.hand.map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div><div class="choices"><button class="primary" id="d-ok" disabled>Discard</button></div>`, {closable:false, cls:'wide'});
+    $$('.card',m).forEach(c=>c.onclick=()=>{ const id=+c.dataset.card; sel.has(id)?sel.delete(id):sel.add(id); c.classList.toggle('sel'); $('#d-ok',m).disabled = sel.size!==need; });
+    $('#d-ok',m).onclick = () => send({cards:[...sel]});
+  }
+  else if(q.type==='innovate'){ const m = modal(`<h2>${esc(p.name)}: Innovative Solution</h2><p>Discard one active event card.</p><div class="cards">${H.activeCards(s).map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div>${okRow('Confirm','<button class="ghost" id="i-no">Keep them all</button>')}`, {closable:false, cls:'wide'}); pickConfirm(m,'card',id=>`Discard ${H.ev(+id).title}`, id=>send({card:+id})); $('#i-no',m).onclick=()=>send({card:null}); }
+  else if(q.type==='capsuleLock'){ const m = modal(`<h2>${esc(p.name)}: lock someone in the Brig?</h2><p>Their token cannot act and is sent home at the end of the phase (−2 points for them).</p><div class="choices">${q.targets.map(t=>`<button class="ghost" data-t="${t}">${esc(s.players[t].name)}</button>`).join('')}<button class="ghost" data-t="none">Nobody</button></div>${okRow()}`, {closable:false}); pickConfirm(m,'t',t=>t==='none'?'Lock nobody':`Lock ${s.players[+t].name}`, t=>send({target: t==='none'?null:+t})); }
+  else if(q.type==='tradeOffer'){
+    const a = s.players[q.from], give = q.give, take = q.take;
+    const list = (x, who) => { const parts = RES.filter(r=>x[r]).map(r=>`${FW.cube(r,18)}×${x[r]}`); if(x.R) parts.push(`${FW.tokenIcon('R',16)}×${x.R}`); if(x.P) parts.push(`${FW.tokenIcon('P',16)}×${x.P}`); return parts.join(' '); };
+    const sel = new Set(); const nC = take.cards||0;
+    const m = modal(`<h2>${esc(p.name)}: trade offer from ${esc(a.name)}</h2>${W}
+      <div class="two"><div><h3>You get</h3><p>${list(give)||'nothing'}${give.cards&&give.cards.length?`<br>${give.cards.length} card(s):`:''}</p>${give.cards&&give.cards.length?`<div class="cards">${give.cards.map(id=>FW.eventCard(id,{cls:'sm'})).join('')}</div>`:''}</div>
+      <div><h3>You give</h3><p>${list(take)||'nothing'}${nC?`<br>plus ${nC} card(s) of your choice:`:''}</p>${nC?`<div class="cards">${p.hand.map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div>`:''}</div></div>
+      <div class="choices"><button class="ghost" id="t-no">Decline</button><button class="primary" id="t-yes" ${nC?'disabled':''}>Accept trade</button></div>`, {closable:false, cls:'wide'});
+    $$('.card.pickable',m).forEach(c=>c.onclick=()=>{ const id=+c.dataset.card; if(sel.has(id)) sel.delete(id); else if(sel.size<nC) sel.add(id); c.classList.toggle('sel', sel.has(id)); $('#t-yes',m).disabled = sel.size!==nC; });
+    $('#t-no',m).onclick = () => send({accept:false});
+    $('#t-yes',m).onclick = () => send({accept:true, cards:[...sel]});
+  }
+  else if(q.type==='walkRepair'){
+    const Wk = s.walk || {walkers:[q.player]}; const partner = Wk.walkers.find(j=>j!==q.player); const pp = partner!=null ? s.players[partner] : null;
+    const cards = s.stacks.solar;
+    const m = modal(`<h2>${esc(p.name)}: spacewalk repairs</h2><p>Choose a broken solar card, then how much you will contribute to fixing it.${pp?` ${esc(pp.name)} is then asked to pay the rest; if they refuse, it is not fixed and you get your cubes back.`:''} Paying it all yourself scores the full repair; a shared fix scores each of you half (rounded up).</p>
+      ${W}${pp?wallet(pp):''}
+      <div class="cards">${cards.map(id=>`<div class="fixpick pickwrap" data-card="${id}">${FW.eventCard(id,{cls:'sm pickable'})}<span>Needs ${needHTML(p,H.fixCost(p,H.ev(id).fix))}</span></div>`).join('')}</div>
+      <div id="contrib"></div>
+      <div class="choices"><button class="ghost" id="w-done">${cards.length?'Stop repairing':'Done'}</button><button class="primary" id="pc-ok" disabled>Choose a card</button></div>`, {closable:false, cls:'wide'});
+    let card = null;
+    const draw = () => { const cost = H.fixCost(p, H.ev(card).fix);
+      $('#contrib',m).innerHTML = `<h3>How much will you contribute to fixing ${esc(H.ev(card).title)}?</h3><div class="row">${RES.filter(r=>cost[r]).map(r=>stepper('g'+r, Math.min(cost[r],p.res[r]), 0, Math.min(cost[r],p.res[r]), `${FW.cube(r,18)} of ${cost[r]}`)).join('')}</div><p class="fine" id="restmsg"></p>`;
+      wireSteppers(m);
+      const upd = () => { const rest = RES.filter(r=>(cost[r]||0) - num(m,'g'+r) > 0).map(r=>`${(cost[r]||0)-num(m,'g'+r)} ${r}`).join(', ');
+        $('#restmsg',m).textContent = rest ? (pp ? `${pp.name} will be asked for the rest: ${rest}.` : `You must pay it all: ${rest} still missing.`) : 'You pay it all and score the whole repair.';
+        $('#pc-ok',m).disabled = !!rest && !pp; $('#pc-ok',m).textContent = rest ? `Pay my part, ask ${pp?esc(pp.name):'partner'}` : 'Pay and fix'; };
+      $$('input',$('#contrib',m)).forEach(i=>i.oninput=upd); upd(); };
+    $$('[data-card]',m).forEach(el=>el.onclick=()=>{ card = +el.dataset.card; $$('[data-card] .card',m).forEach(c=>c.classList.toggle('sel', c.closest('[data-card]')===el)); draw(); });
+    $('#w-done',m).onclick = () => send({done:true});
+    $('#pc-ok',m).onclick = () => { if(card==null) return; const give={}; RES.forEach(r=>{ const v=num(m,'g'+r); if(v) give[r]=v; }); send({card, give}); };
+  }
+  else if(q.type==='walkContribute'){
+    const a = s.players[q.from], e = H.ev(q.card);
+    const paid = RES.filter(r=>q.give[r]).map(r=>`${q.give[r]} ${r}`).join(', ');
+    const m = modal(`<h2>${esc(p.name)}: chip in to fix ${esc(e.title)}?</h2><p>${esc(a.name)} pays ${paid||'nothing'}. The rest is up to you: if you pay, you both score half the repair (rounded up); if you refuse, it stays broken and ${esc(a.name)} keeps their cubes.</p>
+      ${W}<div class="row">${FW.eventCard(q.card,{cls:'sm'})}<div><h3>You would pay</h3>${needHTML(p,q.rest)}</div></div>
+      <div class="choices"><button class="ghost" id="c-no">Refuse</button><button class="primary" id="c-yes" ${H.hasCubes(p,q.rest)?'':'disabled'}>Pay the rest</button></div>`, {closable:false, cls:'wide'});
+    $('#c-no',m).onclick = () => send({accept:false});
+    $('#c-yes',m).onclick = () => send({accept:true});
+  }
+}
+
+// ---------- action spaces with choices ----------
+function chooseSpace(sp){
+  const s = app.s, i = actor(), p = s.players[i], tok = app.token;
+  const go = params => { closeModal(); act({type:'place', player:i, token:tok, space:sp, params:params||{}}); };
+  const W = wallet(p);
+  const simple = {lab:1, med:1, kitchen:1, camera:1, cabin2:1, cabin4:1, supply:1, capsule:1, lobby:1, food:1, robot:1, draw1:1, launch:1};
+  if(sp.startsWith('res_') && s.upgrades.includes('supplychain') && !s.rules.C3){
+    const t1 = sp.slice(4);
+    const m = modal(`<h2>Load ${t1}</h2><p>Streamlined Supply Chains: you may also load a second element.</p><div class="choices">${RES.filter(r=>r!==t1).map(r=>`<button class="ghost" data-sec="${r}">${FW.cube(r,20)} + ${r}</button>`).join('')}<button class="ghost" data-sec="none">Only ${t1}</button></div>${okRow()}`);
+    pickConfirm(m,'sec',v=>v==='none'?`Load ${t1}`:`Load ${t1} and ${v}`, v=>go(v==='none'?{}:{second:v})); return;
+  }
+  if(simple[sp] || sp.startsWith('res_')) return go({});
+  if(sp.startsWith('hole')){ const n=+sp.slice(4); const c=H.fixCost(p,FW.HOLES[n].cost);
+    const m = modal(`<h2>Patch hole ${n}</h2><p>Seal the breach (−${FW.HOLES[n].loss} O₂ every round) and score a repair.</p>${W}<p>Costs ${needHTML(p,c)}</p><div class="choices"><button class="primary" id="ok" ${H.hasCubes(p,c)?'':'disabled'}>Pay and patch</button></div>`);
+    $('#ok',m).onclick = () => go({}); return; }
+  if(sp==='load'){
+    const sel = new Set(); const room = H.capacity(s) - H.rocketLoad(s);
+    const m = modal(`<h2>Load</h2><p>Choose which face-up orders go on the rocket. Room for ${room} more cube${room===1?'':'s'}; cards you don’t choose stay in the Orders pile.</p>
+      <div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div><p class="fine" id="lmsg">0 cubes chosen.</p><div class="choices"><button class="primary" id="ok" disabled>Load</button></div>`, {cls:'wide'});
+    const upd = () => { const n = [...sel].reduce((a,id)=>a+H.sumVals(H.ev(id).value),0); $('#lmsg',m).textContent = `${n} cube${n===1?'':'s'} chosen of ${room} room.`; $('#lmsg',m).classList.toggle('warn', n>room); $('#ok',m).disabled = !sel.size || n>room; };
+    $$('.card',m).forEach(c=>c.onclick=()=>{ const id=+c.dataset.card; sel.has(id)?sel.delete(id):sel.add(id); c.classList.toggle('sel'); upd(); });
+    $('#ok',m).onclick = () => go({cards:[...sel]}); return;
+  }
+  if(sp==='comm'){
+    const sel = new Set();
+    const m = modal(`<h2>Comm Link</h2><p>Send cards to Ground Control as orders (face up in the Orders pile). Each card ships the cubes on its strip once loaded. You can also send Research and Publicity to the Lobby tray.</p>${W}
+      <div class="cards">${p.hand.map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div>
+      <div class="row">${stepper('R',0,0,p.R,'Research')}${stepper('P',0,0,p.P,'Publicity')}</div><div class="choices"><button class="primary" id="ok">Send</button></div>`, {cls:'wide'});
+    wireSteppers(m); $$('.card',m).forEach(c=>c.onclick=()=>{ const id=+c.dataset.card; sel.has(id)?sel.delete(id):sel.add(id); c.classList.toggle('sel'); });
+    $('#ok',m).onclick = () => go({cards:[...sel], R:num(m,'R'), P:num(m,'P')});
+    return;
+  }
+  if(sp==='library'){
+    if(p.character==='liaison'){ const m = modal(`<h2>Library</h2><p>Each paper costs 2 tokens; as Scientific Liaison any mix works.</p>${W}${stepper('R',0,0,p.R,'Research')}${stepper('P',0,0,p.P,'Publicity')}<div class="choices"><button class="primary" id="ok">Publish</button></div>`); wireSteppers(m); $('#ok',m).onclick=()=>{ const R=num(m,'R'),P=num(m,'P'); go({pairs:Math.floor((R+P)/2), R:R-(R+P)%2, P}); }; return; }
+    const mx = Math.min(p.R,p.P);
+    const m = modal(`<h2>Library</h2><p>Trade Research + Publicity pairs for published papers.</p>${W}${stepper('n',mx,0,mx,'Papers')}<div class="choices"><button class="primary" id="ok">Publish</button></div>`); wireSteppers(m); $('#ok',m).onclick=()=>go({pairs:num(m,'n')}); return;
+  }
+  if(sp==='o2' || sp==='h2o'){
+    const conv = sp==='o2' ? '2 O → +3 O₂' : '2 H + 1 O → +3 H₂O';
+    const m = modal(`<h2>${FW.SPACE_INFO[sp].name}</h2><p>Fix any number of active events (each fix scores a repair), and convert cubes.</p>${W}
+      <div class="cards">${s.stacks[sp].map(id=>{ const c=H.fixCost(p,H.ev(id).fix); const ok=H.hasCubes(p,c); return `<label class="fixpick">${FW.eventCard(id,{cls:'sm'})}<span><input type="checkbox" value="${id}" ${ok?'':'disabled'}> Fix: ${needHTML(p,c)}</span></label>`; }).join('')||'<p>No active events here.</p>'}</div>
+      ${stepper('conv',0,0,6,'Convert '+conv)}<div class="choices"><button class="primary" id="ok">Confirm</button></div>`, {cls:'wide'});
+    wireSteppers(m); $('#ok',m).onclick=()=>go({fixes:$$('input[type=checkbox]:checked',m).map(c=>+c.value), convert:num(m,'conv')}); return;
+  }
+  if(sp==='reactor'){
+    const rate = (s.upgrades.includes('reactor')||p.character==='chemist')?2:3;
+    const m = modal(`<h2>Nuclear Reactor</h2><p>Trade any ${rate} cubes for 1 cube of your choice. Set the cubes to give, then choose what to get.</p>${W}
+      <div class="row">${RES.map(r=>stepper('g'+r,0,0,p.res[r],FW.cube(r,20))).join('')}</div><p>Get:</p>${cubePicker('get')}<p class="fine" id="rmsg">Give a multiple of ${rate} cubes; you get one cube per ${rate}.</p>${okRow()}`, {cls:'wide'});
+    wireSteppers(m);
+    pickConfirm(m,'cube',c=>`Trade for ${c}`, c=>{ const give={}; RES.forEach(r=>give[r]=num(m,'g'+r)); const tot=H.sumVals(give); if(!tot || tot%rate) return toast(`Give a multiple of ${rate} cubes.`,'bad');
+      const pool=[]; RES.forEach(r=>{ for(let k=0;k<give[r];k++) pool.push(r); }); const trades=[]; while(pool.length){ const g={}; pool.splice(0,rate).forEach(r=>g[r]=(g[r]||0)+1); trades.push({give:g, get:c}); }
+      go({trades}); });
+    return;
+  }
+  if(sp==='control'){
+    const handAct = p.hand.filter(id=>H.ev(id).hand);
+    const m = modal(`<h2>Control Panel</h2><p>Build one upgrade, or activate one card from your hand.</p>${W}
+      <div class="cards">${s.upgradeRow.map((id,k)=>`<div class="pickwrap" data-pick="b${k}">${FW.upgradeCard(id,s,p,{cls:'sm pickable'})}</div>`).join('')}</div>
+      ${p.character==='engineer'?`<p>Engineer discount: skip one cube of ${cubePicker('omit')}</p>`:''}
+      ${handAct.length?`<h3>Activate from your hand</h3><div class="cards">${handAct.map(id=>`<div class="pickwrap" data-pick="a${id}">${FW.eventCard(id,{cls:'sm pickable'})}</div>`).join('')}</div>`:''}${okRow()}`, {cls:'wide'});
+    let omit = null; $$('[data-name=omit] .cp',m).forEach(b=>b.onclick=()=>{ omit=b.dataset.cube; $$('[data-name=omit] .cp',m).forEach(x=>x.classList.toggle('on',x===b)); });
+    pickConfirm(m,'pick',v=>v[0]==='b'?`Build ${H.upg(s.upgradeRow[+v.slice(1)]).name}`:`Activate ${H.ev(+v.slice(1)).title}`, v=>{
+      if(v[0]==='b') return go({build:+v.slice(1), omit});
+      const id=+v.slice(1);
+      if(H.ev(id).hand==='flu'){ const others=s.players.map((q,j)=>j).filter(j=>j!==i && H.tokensOwned(s,s.players[j])>0); const m2 = modal(`<h2>Who catches the space flu?</h2><div class="choices">${others.map(j=>`<button class="ghost" data-t="${j}">${esc(s.players[j].name)}</button>`).join('')}</div>${okRow()}`); pickConfirm(m2,'t',t=>`Give it to ${s.players[+t].name}`, t=>go({activate:id, target:+t})); }
+      else go({activate:id}); });
+    $$('.pickwrap .card',m).forEach(c=>c.addEventListener('click',()=>{ $$('.pickwrap .card',m).forEach(x=>x.classList.toggle('sel', x===c)); }));
+    return;
+  }
+  if(sp==='rec'){
+    const others = s.players.map((q,j)=>j).filter(j=>j!==i && H.tokensOwned(s,s.players[j])>0);
+    const m = modal(`<h2>Rec Room</h2><p>Offer a trade to one player: resources, Research, Publicity and cards. They see your offer and accept or decline.</p>${W}
+      <div class="choices">${others.map(j=>`<button class="ghost" data-w="${j}">${esc(s.players[j].name)}</button>`).join('')}</div><div id="tr"></div>`, {cls:'wide'});
+    $$('[data-w]',m).forEach(b=>b.onclick=()=>{ const j=+b.dataset.w, q=s.players[j]; $$('[data-w]',m).forEach(x=>x.classList.toggle('on',x===b));
+      const gsel = new Set();
+      $('#tr',m).innerHTML = `${wallet(q)}<div class="two"><div><h3>You give</h3>${RES.map(r=>stepper('g'+r,0,0,p.res[r],FW.cube(r,18))).join('')}${stepper('gR',0,0,p.R,'Research')}${stepper('gP',0,0,p.P,'Publicity')}
+          ${p.hand.length?`<p>Cards from your hand:</p><div class="cards">${p.hand.map(id=>FW.eventCard(id,{cls:'pickable xs'})).join('')}</div>`:''}</div>
+        <div><h3>You ask ${esc(q.name)} for</h3>${RES.map(r=>stepper('t'+r,0,0,q.res[r],FW.cube(r,18))).join('')}${stepper('tR',0,0,q.R,'Research')}${stepper('tP',0,0,q.P,'Publicity')}${stepper('tC',0,0,q.hand.length,'Cards (they choose)')}</div></div>
+        <div class="choices"><button class="primary" id="ok">Send offer to ${esc(q.name)}</button></div>`;
+      wireSteppers(m);
+      $$('#tr .card',m).forEach(c=>c.onclick=()=>{ const id=+c.dataset.card; gsel.has(id)?gsel.delete(id):gsel.add(id); c.classList.toggle('sel'); });
+      $('#ok',m).onclick=()=>{ const give={R:num(m,'gR'),P:num(m,'gP'),cards:[...gsel]}, take={R:num(m,'tR'),P:num(m,'tP'),cards:num(m,'tC')}; RES.forEach(r=>{give[r]=num(m,'g'+r); take[r]=num(m,'t'+r);}); go({with:j, give, take}); }; });
+    return;
+  }
+  if(sp==='airlock'){
+    const partners = FW.airlockPartners(s,i);
+    const m = modal(`<h2>Airlock</h2><p>Bring a partner in (their free astronaut joins you). Next round either of you may spacewalk together.</p><div class="choices">${partners.map(j=>`<button class="ghost" data-pt="${j}">${esc(s.players[j].name)}</button>`).join('')}${p.character==='pilot'?'<button class="ghost" data-pt="alone">Go alone (Pilot)</button>':''}</div>${okRow()}`);
+    pickConfirm(m,'pt',v=>v==='alone'?'Go alone':`Bring ${s.players[+v].name}`, v=>go({partner: v==='alone'?null:+v})); return;
+  }
+  toast('That space has no action yet.');
+}
+function spacewalkModal(i){
+  const s = app.s, p = s.players[i]; const now = `${s.phase}.${s.round}`;
+  const walkers = [...new Set(s.airlock.filter(a=>a.since!==now).map(a=>a.player))];
+  const m = modal(`<h2>Spacewalk</h2><p>Everyone waiting in the airlock goes out: ${walkers.map(j=>esc(s.players[j].name)).join(' and ')}. First each takes 1 Research, 1 Publicity and a cube${s.accrue.walk?` (plus a share of ${s.accrue.walk} H from the Wind Turbine)`:''}. Then you fix solar arrays, and the cube you just got can help pay.</p>
+    ${walkers.map(j=>wallet(s.players[j])).join('')}
+    <div class="cards">${s.stacks.solar.map(id=>`<div class="fixpick">${FW.eventCard(id,{cls:'sm'})}<span>Needs ${needHTML(p,H.fixCost(p,H.ev(id).fix))}</span></div>`).join('')||'<p>No solar damage right now.</p>'}</div>
+    <p>Your cube:</p>${cubePicker('cube')}${okRow('Choose a cube')}`, {cls:'wide'});
+  pickConfirm(m,'cube',c=>`Go out and take 1 ${c}`, c=>{ closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:c}}); });
+}
+function exitModal(i){
+  const s = app.s; const opts = ['lab','med','kitchen','camera','cabin2','cabin4','capsule'].filter(sp=>!s.flags.closed[sp] && H.occupants(s,sp).length < H.slotsFor(s,sp) && !(sp==='capsule' && s.rules.C2));
+  const m = modal(`<h2>Leave the airlock</h2><p>Use this token somewhere else instead.</p><div class="choices">${opts.map(sp=>`<button class="ghost" data-sp="${sp}">${FW.SPACE_INFO[sp].name}</button>`).join('')}</div>${okRow()}`);
+  pickConfirm(m,'sp',v=>`Go to ${FW.SPACE_INFO[v].name}`, v=>{ closeModal(); act({type:'place', player:i, token:'air', space:'exit', params:{space:v, params:{}}}); });
+}
+
+// ---------- game record export ----------
+function gameRecord(){
+  const s = app.s, r = app.record; if(!r) return null;
+  const out = {format:r.format, v:r.v, build:r.build, started:r.started, exported:new Date().toISOString(), durationMin:Math.round((Date.now()-r.t0)/60000),
+    opts:r.opts, undos:r.undos, moves:r.moves,
+    summary:{phase:s.phase, round:s.round, over:s.over?{kind:s.over.kind, text:s.over.text, scores:s.over.scores}:null,
+      tracks:s.tracks, funding:s.funding, upgrades:s.upgrades, players:s.players.map(p=>({name:p.name, color:p.color, role:p.role, character:p.character||null, health:p.health, dead:p.dead, sentHome:p.sentHome}))}};
+  return JSON.stringify(out);
+}
+function showRecord(){
+  const txt = gameRecord();
+  if(!txt){ modal(`<h2>No game record</h2><p>This game was started before recording was added, or was loaded from a save code. Games started from now on are recorded.</p>`); return; }
+  const m = modal(`<h2>Game record</h2><p>Every move of this game, so it can be replayed and analyzed. Copy it and paste it into your Farewell project chat.</p>
+    <textarea readonly rows="7" id="rec-text">${esc(txt)}</textarea>
+    <div class="choices"><button class="primary" id="rec-copy">Copy game record</button><span class="fine" id="rec-msg">${(txt.length/1024).toFixed(0)} KB • ${app.record.moves.length} moves</span></div>`, {cls:'wide'});
+  $('#rec-copy',m).onclick = () => { const ta = $('#rec-text',m); ta.focus(); ta.select();
+    const ok = () => { $('#rec-msg',m).textContent = 'Copied. Paste it into the project chat.'; };
+    try{ navigator.clipboard.writeText(txt).then(ok, ()=>{ try{ document.execCommand('copy'); ok(); }catch(e){ $('#rec-msg',m).textContent = 'Select the text above and copy it.'; } }); }
+    catch(e){ try{ document.execCommand('copy'); ok(); }catch(e2){ $('#rec-msg',m).textContent = 'Select the text above and copy it.'; } } };
+}
+FW.gameRecord = gameRecord;
+
+// ---------- reveal, end, rules, help, menu ----------
+// Submitted event cards land face down on the station, then all flip together once collected.
+const PILE = {x:700, y:395};          // centre of the station (on the truss), board coordinates
+function pileCard(i, n, cls, extra=''){
+  const off = (i-(n-1)/2)*26, rot = (i-(n-1)/2)*5;
+  return `<div class="scard ${cls}" style="left:${PILE.x-55+off}px;top:${PILE.y-77}px;--r:${rot}deg${extra}">${FW.cardBack()}</div>`;
+}
+function submitPile(s){
+  if(s.step!=='events') { app.pileSeen = null; return ''; }
+  const subs = Object.keys(s.submissions).filter(k=>s.submissions[k]);
+  const key = `${s.phase}.${s.round}`;
+  if(!app.pileSeen || app.pileSeen.key!==key) app.pileSeen = {key, n:0};
+  const seen = app.pileSeen.n; app.pileSeen.n = subs.length;
+  const waiting = FW.prompt(s).players ? FW.prompt(s).players.length : 0;
+  const cards = subs.map((k,i)=>pileCard(i, Math.max(subs.length,1), i>=seen && !reduceMotion() ? 'fly' : '', `;--pc:${colorHex(s.players[+k])}`)).join('');
+  if(!subs.length) return '';
+  return `<div class="subpile"><div class="pilehalo" style="left:${PILE.x-130}px;top:${PILE.y-118}px"></div>${cards}
+    <div class="pilecap" style="left:${PILE.x-210}px;top:${PILE.y+92}px">${subs.length} event card${subs.length>1?'s':''} face down${waiting?` · waiting for ${waiting} more`:''}</div></div>`;
+}
+function reduceMotion(){ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function revealOnBoard(s){
+  const host = $('#boardsizer'); if(!host){ return showReveal(s); }
+  const old = $('#evlayer'); if(old) old.remove();
+  const shown = s.revealed.slice();
+  const subs = Object.values(s.submissions).filter(x=>x).length;
+  const P = subs + 1, n = shown.length;            // pool = submissions + 1 from the deck
+  const W = 240, Hh = 336, gap = 18;
+  const rowX = i => 700 - (n*W + (n-1)*gap)/2 + i*(W+gap);
+  const lay = document.createElement('div'); lay.id = 'evlayer';
+  // pool cards: first n become the revealed events, the rest go to the discard face down
+  const cards = [];
+  for(let i=0;i<P;i++){
+    const face = i<n ? `<div class="face front">${FW.eventCard(shown[i])}</div>` : '';
+    cards.push(`<div class="rcard" data-i="${i}"><div class="flip"><div class="face backf">${FW.cardBack()}</div>${face}</div></div>`);
+  }
+  lay.innerHTML = `<div class="evstage"><div class="evdim"></div>
+    <div class="evtitle"><b>Events this round</b><span id="evcap">${subs} card${subs===1?'':'s'} collected, plus 1 from the deck</span></div>
+    ${cards.join('')}
+    <div class="evdeck" style="left:1180px;top:${PILE.y-77}px">${FW.cardBack()}<small>Event deck</small></div>
+    <div class="evdisc" style="left:70px;top:${PILE.y-77}px"><small>Discard</small></div>
+    <div class="evbtns"><button class="ghost" id="ev-skip">Skip</button><button class="primary" id="ev-go" hidden>Continue</button></div></div>`;
+  host.appendChild(lay); syncLayer();
+  const els = [...lay.querySelectorAll('.rcard')];
+  const place = (el, x, y, r=0, sc=1) => { el.style.transform = `translate(${x}px,${y}px) rotate(${r}deg) scale(${sc})`; };
+  const S = 110/W; const mid = (el, cx, cy, r=0) => place(el, cx-W/2, cy-Hh/2, r, S);   // small card centred on a point
+  const DECK = 1235, DISC = 125;
+  // start: submissions in the pile on the station, deck card on the deck
+  els.forEach((el,i)=>{ const off=(i-(subs-1)/2)*26; if(i<subs) mid(el, PILE.x+off, PILE.y, (i-(subs-1)/2)*5); else mid(el, DECK, PILE.y); });
+  const T = [];
+  const at = (ms, f) => T.push(setTimeout(f, ms));
+  const finish = () => {
+    T.forEach(clearTimeout); lay.classList.add('done');
+    els.forEach((el,i)=>{ el.classList.add('noanim'); if(i<n){ place(el, rowX(i), 250); el.classList.add('up'); } else { mid(el, DISC, PILE.y); el.classList.add('gone'); } });
+    $('#evcap').textContent = `${n} event${n>1?'s':''} hit the station${P>n?`; ${P-n} card${P-n>1?'s':''} discarded unseen`:''}. Hover a card to read it.`;
+    $('#ev-skip').hidden = true; const go = $('#ev-go'); go.hidden = false; go.focus();
+  };
+  $('#ev-skip').onclick = finish;
+  $('#ev-go').onclick = () => { lay.classList.add('out'); setTimeout(()=>lay.remove(), 250); };
+  if(reduceMotion()) return finish();
+  // 1. deck card joins the pile
+  at(350, ()=>{ FW.sound.fx('card'); mid(els[P-1], PILE.x+(subs/2)*26, PILE.y, 8); });
+  // 2. shuffle: gather, jiggle, spread
+  at(1000, ()=>{ $('#evcap').textContent = 'Shuffling…'; els.forEach((el,i)=>mid(el, PILE.x + (i%2?16:-16), PILE.y, (i%2?7:-7))); });
+  at(1350, ()=>{ els.forEach((el,i)=>mid(el, PILE.x + (i%2?-14:14), PILE.y, (i%2?-5:5))); });
+  at(1700, ()=>{ els.forEach((el,i)=>mid(el, PILE.x, PILE.y, 0)); });
+  // 3. deal: events to the row, leftovers to the discard face down
+  at(2150, ()=>{ $('#evcap').textContent = `Drawing ${n} event${n>1?'s':''}…`; els.forEach((el,i)=>{ if(i<n) place(el, rowX(i), 250); else { mid(el, DISC, PILE.y); el.classList.add('gone'); } }); });
+  // 4. flip them all together
+  at(2900, ()=>{ FW.sound.fx('reveal'); els.forEach((el,i)=>{ if(i<n) el.classList.add('up'); }); });
+  at(3700, finish);
+}
+// ---------- end-of-round walkthrough: a written list of the cleanup steps, the current one highlighted,
+// while the board shows each change (track symbol grows, marker slides; players' health drops; rocket moves).
+const CL_GROUPS = {start:'Actions are over', food:'Food: crew eats, then zone check', power:'Power: reactor runs, then zone check', o2:'O₂: leaks drain, then zone check', h2o:'H₂O: leaks drain, then zone check', produce:'Upgrades, Video Camera, Doctor', rocket:'Rocket moves', tokens:'Tokens come home, first player passes', phase:'End of phase: funding check'};
+function playCleanup(s){
+  const steps = s.cleanup.steps; if(!steps.length) return;
+  stopCleanup();
+  app.cl = {s, i:0, timers:[]};
+  const groups = []; steps.forEach(st=>{ if(!groups.includes(st.g)) groups.push(st.g); });
+  const box = document.createElement('div'); box.id = 'cleanup'; box.setAttribute('role','status');
+  const [ph, rd] = s.cleanup.key.split('.');
+  box.innerHTML = `<div class="clhead"><b>End of round ${rd}</b><small>Phase ${['I','II','III'][ph-1]}</small></div>
+    <ol class="cllist">${groups.map(g=>`<li data-g="${g}">${esc(CL_GROUPS[g]||g)}</li>`).join('')}</ol>
+    <div class="clnow"><b id="cltitle"></b><span id="cltext"></span></div>
+    <div class="clbtns"><button class="ghost sm" id="cl-skip">Skip</button><button class="ghost sm" id="cl-replay" hidden>Replay</button><button class="primary sm" id="cl-done" hidden>Continue</button></div>`;
+  ($('#boardwrap')||document.body).appendChild(box);
+  $('#cl-skip').onclick = () => finishCleanup();
+  $('#cl-done').onclick = () => stopCleanup();
+  $('#cl-replay').onclick = () => playCleanup(s);
+  const bw = $('#boardwrap'); if(bw) bw.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block:'start'});
+  if(reduceMotion()) return finishCleanup();
+  applyCleanup(0, true);
+  let t = 900;
+  for(let i=1;i<steps.length;i++){
+    const prev = steps[i-1].snap, st = steps[i];
+    const moves = Object.keys(st.snap.tracks).map(k=>Math.abs(st.snap.tracks[k]-prev.tracks[k]));
+    const dur = 700 + Math.min(1800, Math.max(...moves)*170) + (st.k==='zone'&&!st.hurt&&!st.also?0:500);
+    app.cl.timers.push(setTimeout(()=>applyCleanup(i,false), t));
+    t += dur;
+  }
+  app.cl.timers.push(setTimeout(finishCleanup, t));
+}
+function finishCleanup(){
+  if(!app.cl) return; app.cl.timers.forEach(clearTimeout); app.cl.timers = [];
+  applyCleanup(app.cl.s.cleanup.steps.length-1, true);
+  $$('#cleanup .cllist li').forEach(li=>{ li.classList.remove('now'); li.classList.add('done'); });
+  $('#cltitle').textContent = 'Round cleanup done'; $('#cltext').textContent = 'Every change is now on the board. The next round starts with events.';
+  $('#cl-skip').hidden = true; $('#cl-replay').hidden = false; $('#cl-done').hidden = false;
+  app.cl.over = true;
+}
+function stopCleanup(){
+  if(app.cl){ app.cl.timers.forEach(clearTimeout); app.cl = null; }
+  const b = $('#cleanup'); if(b) b.remove();
+  // after the summary, private prompts (hands) always ask "I'm X" again, whoever is holding the device
+  if(app.settings.hideHands) app.viewer = null;
+  if(app.s) render();
+}
+// show the board as it was right after step i (animated when instant is false)
+function applyCleanup(i, instant){
+  const C = app.cl; if(!C) return; const s = C.s, steps = s.cleanup.steps, st = steps[i]; if(!st) return;
+  C.i = i;
+  const prev = i>0 ? steps[i-1].snap : st.snap;
+  // list highlight + caption
+  const gi = st.g;
+  let seenNow = false;
+  $$('#cleanup .cllist li').forEach(li=>{ const now = li.dataset.g===gi; li.classList.toggle('now', now && !C.over); if(now) seenNow = true; li.classList.toggle('done', !seenNow && !now); });
+  if(!C.over){ const tt = $('#cltitle'), tx = $('#cltext'); if(tt){ tt.textContent = st.title; tx.textContent = st.text; } }
+  // clear old highlights
+  $$('.tcolumn.focus, .tcolumn.hit').forEach(el=>el.classList.remove('focus','hit'));
+  $$('.clfocus').forEach(el=>el.classList.remove('clfocus'));
+  // tracks: start from the previous values and slide to the new ones
+  const ks = ['food','power','o2','h2o'];
+  ks.forEach(k=>setTrackCol(k, instant ? st.snap.tracks[k] : prev.tracks[k]));
+  const focus = [st.t, ...(st.also||[]), ...(st.ts||[])].filter(Boolean);
+  focus.forEach(k=>{ const c = $(`.tcolumn[data-track="${k}"]`); if(c) c.classList.add('focus'); });
+  ks.forEach(k=>{ const a = instant ? st.snap.tracks[k] : prev.tracks[k], b = st.snap.tracks[k]; if(a===b) return;
+    const c = $(`.tcolumn[data-track="${k}"]`); if(c){ c.classList.add('focus'); if(b<a) c.classList.add('hit'); }
+    const n = Math.abs(b-a), dir = Math.sign(b-a);
+    for(let j=1;j<=n;j++) C.timers.push(setTimeout(()=>{ if(app.cl===C) { setTrackCol(k, a+dir*j); if(j===1) FW.sound.fx(dir<0?'place':'good'); } }, 380 + j*160));
+  });
+  // players' health at this point
+  const shownHealth = st.snap.health;
+  const pl = $('#players');
+  if(pl){
+    const s2 = Object.assign({}, s, {players: s.players.map((p,k)=>Object.assign({}, p, {health: shownHealth[k]}))});
+    pl.innerHTML = s2.players.map((p,k)=>playerCard(s2,p,k,actor())).join('');
+    (st.hurt||[]).forEach(k=>{ const el = pl.children[k]; if(el) el.classList.add('clfocus', st.heal?'heal':'hurt'); });
+    if(st.hurt && !instant) FW.sound.fx(st.heal?'good':'bad');
+  }
+  setRocketPad(instant || st.k!=='rocket' ? st.snap.rocket : prev.rocket);
+  if(st.k==='rocket'){
+    const mark = () => { const h = $('.board .pad .ring.here'); if(h) h.parentElement.classList.add('clfocus'); const b = $('.board .berth.here'); if(b) b.classList.add('clfocus'); };
+    mark(); if(!instant && prev.rocket!==st.snap.rocket){ C.timers.push(setTimeout(()=>{ if(app.cl!==C) return; $$('.clfocus').forEach(el=>el.classList.toggle('clfocus', false)); setRocketPad(st.snap.rocket); mark(); FW.sound.fx('rocket'); }, 700)); } }
+  if(st.k==='produce'){ const v = $('.tile[data-space="camera"]') || $('[data-space="camera"]'); if(v) v.classList.add('clfocus'); }
+  if(st.k==='funding'){ const m = $('#gc .mainscr'); if(m) m.classList.add('clfocus'); }
+}
+function setRocketPad(pos){
+  $$('.board .pad .ring').forEach((r,k)=>{ const here = pos===k+1; if(here===r.classList.contains('here')) return; r.classList.toggle('here', here); r.innerHTML = here ? FW.rocketSmallSVG() : String(k+1); });
+  const b = $('.board .berth'); if(b){ const here = pos===3; if(here!==b.classList.contains('here')){ b.classList.toggle('here', here); b.innerHTML = here ? FW.rocketSmallSVG() : '<b>3</b><small>ROCKET<br>BERTH</small>'; } }
+}
+function setTrackCol(k, v){
+  const c = $(`.tcolumn[data-track="${k}"]`); if(!c) return;
+  const cells = [...c.querySelectorAll('.tc')];
+  cells.forEach((el,idx)=>{ const val = idx<20 ? 20-idx : 0; const on = val===Math.max(0,v);
+    if(on===el.classList.contains('on')) return;
+    el.classList.toggle('on', on); el.innerHTML = on && val>0 ? `<span class="mark">${val}</span>` : (val>0 ? String(val) : '☠'); });
+}
+function syncLayer(){ const sc = $('#boardwrap .scaler'), st = $('#evstage') || $('#evlayer .evstage'); if(sc && st) st.style.transform = sc.style.transform; }
+function showReveal(s){
+  FW.sound.fx('reveal');
+  modal(`<h2>Events this round</h2><p>${s.revealed.length} card(s) were drawn from the submissions.</p><div class="cards">${s.revealed.map(id=>FW.eventCard(id)).join('')}</div><div class="choices"><button class="primary" data-close>Continue</button></div>`, {cls:'wide'});
+}
+function showEnd(s){
+  if(app.endSound!==s){ app.endSound = s; FW.sound.fx(s.over.kind==='survived'?'win':'lose'); }
+  const sc = s.over.scores;
+  const rows = sc.slice().sort((a,b)=>b.total-a.total).map(x=>{ const p=s.players[x.player]; const r=FW.ROLES.find(r=>r.id===p.role); return `<tr class="${x.won?'won':''}"><td>${FW.meeple(colorHex(p),20)} ${esc(p.name)}</td><td>${esc(r.name)}</td><td>${x.parts.upgrades}</td><td>${x.parts.repairs}</td><td>${x.parts.papers}</td><td>${x.parts.spacewalks}</td><td>${x.parts.lost}</td><td>${x.parts.role}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`; }).join('');
+  modal(`<h2>${s.over.kind==='survived'?'Mission accomplished':'Mission failed'}</h2><p>${esc(s.over.text)}</p>
+    <table class="score"><thead><tr><th>Player</th><th>Role</th><th>Upgr.</th><th>Repairs</th><th>Papers</th><th>Walks</th><th>Lost</th><th>Role</th><th>Total</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="fine">Scoring follows the rulebook table and is marked Deferred in the rules draft.</p>
+    <div class="choices"><button class="primary" id="again">New game</button><button class="ghost" id="end-rec">Copy game record</button><button class="ghost" data-close>Look at the board</button></div>`, {cls:'wide'});
+  $('#end-rec').onclick = showRecord;
+  $('#again').onclick = () => { closeModal(); app.s=null; localStorage.removeItem(SAVE_KEY); render(); };
+}
+function showRules(){
+  const s = app.s;
+  modal(`<h2>Rules in this game</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
+    <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra} are revealed.</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, Brig token sent home, hands to 3.</li></ol>`, {cls:'wide'});
+}
+function showHelp(){
+  modal(`<h2>How to play (quick)</h2>
+  <ol class="help"><li>Each round everyone secretly submits an event card. A few are drawn at random and hit the station.</li>
+  <li>Then you take turns placing your tokens on the board. Astronaut tokens use station spaces; your Ground Control token uses the Ground Control panel.</li>
+  <li>Keep Food, Power, O₂ and H₂O out of the orange and red zones, or everyone loses health.</li>
+  <li>Get resources by sending cards through the Comm Link: the cubes on a card’s strip arrive on the rocket, which you unload at the Supply Ship.</li>
+  <li>Fix ongoing events at the regulators (O₂, H₂O) or on a spacewalk (Power). Fixes score repairs.</li>
+  <li>Send Research and Publicity to Ground Control and Lobby Congress to reach each phase’s funding goal, or the mission ends.</li>
+  <li>Score points with upgrades, repairs, papers and spacewalks, plus your secret role.</li></ol>
+  <div class="choices"><button class="primary" id="h-tut">Start the guided tour</button></div>`, {cls:'wide'});
+  $('#h-tut').onclick = () => { closeModal(); startTutorial(); };
+}
+function showMenu(){
+  const m = modal(`<h2>Menu</h2><div class="choices col"><label class="sw"><input type="checkbox" id="m-hide" ${app.settings.hideHands?'checked':''}><span><b>Pass-and-play privacy</b></span></label>
+    <h3>Sound</h3>
+    <label class="sw"><input type="checkbox" id="m-son" ${app.settings.sound.on?'checked':''}><span><b>Sound on</b></span></label>
+    <label class="slider"><span>Volume</span><input type="range" id="m-vol" min="0" max="1" step="0.05" value="${app.settings.sound.vol}"></label>
+    <label class="slider"><span>Your-turn chime</span><select id="m-chime">${Object.entries(FW.sound.CHIMES).map(([k,v])=>`<option value="${k}" ${app.settings.sound.chime===k?'selected':''}>${v.name}</option>`).join('')}</select><button type="button" class="ghost sm" id="m-try">Play</button></label>
+    <label class="sw"><input type="checkbox" id="m-fx" ${app.settings.sound.fx?'checked':''}><span><b>Sound effects</b><small>Token placed, card played, good and bad news, rocket, event reveal, mission end.</small></span></label>
+    <h3>Game</h3>
+    <button class="ghost" id="m-rec">Copy game record (for analysis)</button>
+    <button class="ghost" id="m-export">Copy save code</button><button class="ghost" id="m-import">Load save code</button><button class="ghost" id="m-new">Quit to setup</button></div>`);
+  const ss = app.settings.sound;
+  $('#m-son',m).onchange = e => { ss.on = e.target.checked; save(); render(); };
+  $('#m-vol',m).oninput = e => { ss.vol = +e.target.value; save(); };
+  $('#m-vol',m).onchange = () => FW.sound.fx('good');
+  $('#m-chime',m).onchange = e => { ss.chime = e.target.value; save(); FW.sound.chime(); };
+  $('#m-try',m).onclick = () => FW.sound.chime();
+  $('#m-fx',m).onchange = e => { ss.fx = e.target.checked; save(); if(ss.fx) FW.sound.fx('place'); };
+  $('#m-rec',m).onclick = showRecord;
+  $('#m-hide',m).onchange = e => { app.settings.hideHands = e.target.checked; save(); render(); };
+  $('#m-export',m).onclick = () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(app.s)))); try{ navigator.clipboard.writeText(code).catch(()=>{}); }catch(e){} modal(`<h2>Save code</h2><textarea readonly rows="6">${code}</textarea><p class="fine">Copy this code (it may already be on your clipboard). Paste it into "Load save code" on any device to continue.</p>`); };
+  $('#m-import',m).onclick = () => { const mm = modal(`<h2>Load save code</h2><textarea id="code" rows="6"></textarea><div class="choices"><button class="primary" id="ld">Load</button></div>`); $('#ld',mm).onclick=()=>{ try{ app.s = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); app.undo=[]; closeModal(); save(); render(); }catch(e){ toast('That code did not work.','bad'); } }; };
+  $('#m-new',m).onclick = () => { closeModal(); app.s=null; render(); };
+}
+
+// ---------- guided tour ----------
+const TOUR = [
+ {sel:'#topbar', text:'Welcome to Farewell. The top bar shows the phase, round, what is happening now, and how close the crew is to this phase’s funding goal.'},
+ {sel:'.tracks', text:'Life support. Food, Power, O₂ and H₂O drop every round. In orange (6–12) everyone loses 1 health each round; in red, 2. Power that runs low drains O₂ and H₂O too.'},
+ {sel:'.mainscr', text:'Ground Control’s main screen shows the three phases of three rounds and the crew’s shared funding. At the end of each phase funding must reach the gold goal, or the mission is cancelled.'},
+ {sel:'#dock', text:'Each round starts with events: everyone secretly submits one card from their hand, and a few are drawn at random. Some hurt the station; some help.'},
+ {sel:'[data-space="o2"]', text:'Ongoing breakdowns stack next to the system they hit, like this O₂ Regulator. Pay the cubes shown on a card to fix it and score a repair.'},
+ {sel:'#gc', text:'Ground Control. Each player has one Ground Control token per round: lobby Congress for funding, order food, take the robot or draw an order card. The rocket brings your orders.'},
+ {sel:'[data-space="comm"]', text:'Cards are also resources. Send them through the Comm Link and the cubes on each card’s left strip ship on the rocket. Unload it at the Supply Ship.'},
+ {sel:'#upgrades', text:'Upgrades make the station stronger and score points. Build them at the Control Panel with Research and cubes.'},
+ {sel:'#players', text:'Your crew. Each player has a secret role that changes how they score, so balance your own goals with keeping everyone alive.'},
+ {sel:'#b-undo', text:'Made a mistake? Undo takes back the last move. That’s it: submit your first event card to begin!'}
+];
+function startTutorial(){ app.tutorial = {i:0}; render(); }
+function tutorialStep(){
+  $$('.tour').forEach(e=>e.remove()); $$('.tour-hl').forEach(e=>e.classList.remove('tour-hl'));
+  const t = app.tutorial; if(!t) return; const st = TOUR[t.i]; if(!st){ app.tutorial=null; return; }
+  const el = $(st.sel); if(el){ el.classList.add('tour-hl'); el.scrollIntoView({block:'center', behavior:'smooth'}); }
+  const box = document.createElement('div'); box.className='tour';
+  box.innerHTML = `<p>${st.text}</p><div class="choices"><span class="fine">${t.i+1} / ${TOUR.length}</span><button class="ghost sm" id="t-skip">Skip tour</button><button class="primary sm" id="t-next">${t.i===TOUR.length-1?'Play':'Next'}</button></div>`;
+  document.body.appendChild(box);
+  $('#t-next').onclick = () => { t.i++; if(t.i>=TOUR.length){ app.tutorial=null; $$('.tour').forEach(e=>e.remove()); $$('.tour-hl').forEach(e=>e.classList.remove('tour-hl')); } else tutorialStep(); };
+  $('#t-skip').onclick = () => { app.tutorial=null; $$('.tour').forEach(e=>e.remove()); $$('.tour-hl').forEach(e=>e.classList.remove('tour-hl')); };
+}
+
+
+// ---------- hover / press-and-hold preview ----------
+function peekHTML(el){
+  const card = el.closest('.card');
+  if(card){
+    if(card.getBoundingClientRect().width >= 260) return '';
+    const k = card.cloneNode(true); k.classList.remove('sm','xs','pickable','sel'); k.style.cssText=''; return k.outerHTML;
+  }
+  const s = app.s; if(!s) return '';
+  const ug = el.closest('[data-upgrade]');
+  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. When someone builds it, the card goes here.'}</p></div>${FW.upgradeCard(id,s,null,{})}`; }
+  const spEl = el.closest('.tile, .hatch, .gcs'); if(!spEl) return '';
+  const inner = el.closest('.lspot'); const sp = (inner && inner.dataset.space) || spEl.dataset.space || (spEl.classList.contains('tile') ? 'walk' : '');
+  if(!sp) return '';
+  const why = spaceReason(sp); const whyH = why ? `<p class="why">${esc(why)}</p>` : '';
+  const info = FW.SPACE_INFO[sp] || (sp==='walk'?{name:'Space Walk', text:'Reached from the Airlock: tokens that entered last round may spacewalk to fix solar arrays and each take 1 Research, 1 Publicity and a cube.'}:null);
+  if(!info) return '';
+  const occ = sp==='walk' ? (s.board.walk||[]) : H.occupants(s, sp);
+  const who = occ.map(o=>o.kind==='robot'?'Robot':esc(s.players[o.player].name)).join(', ');
+  const sys = sp==='walk'?'solar':(sp==='o2'||sp==='h2o')?sp:null;
+  const cards = sys && s.stacks[sys].length ? `<div class="peekcards">${s.stacks[sys].map(id=>FW.eventCard(id,{cls:'sm'})).join('')}</div>` : '';
+  const closed = s.flags.closed && s.flags.closed[sp] ? '<p class="warn">Closed this round.</p>' : '';
+  const b7 = ((FW.BOARD7||{}).spaces||{})[sp];
+  const purpose = b7 && b7.purpose ? `<div class="purpose" style="color:${b7.color}"><i style="background:${b7.color}"></i>${esc(b7.purpose)}</div>` : '';
+  return `<div class="peekbox"><h3>${esc(info.name)}</h3>${whyH}${purpose}<p>${esc(info.text)}</p>${b7&&b7.formula?`<div class="formula">${b7.formula}</div>`:''}${closed}${who?`<p class="fine">Here now: ${who}</p>`:''}${sys?`<p class="fine">${s.stacks[sys].length?`Ongoing events (−${H.trackLoss(s,sys)} each round):`:'No ongoing events here.'}</p>`:''}${cards}</div>`;
+}
+function showPeek(el, x, y){
+  const html = peekHTML(el); const pk = $('#peek');
+  if(!html){ pk.hidden = true; return; }
+  if(pk.dataset.src !== html){ pk.innerHTML = html; pk.dataset.src = html; pk.style.transform = ''; }
+  pk.hidden = false;
+  // keep the whole preview on screen: shrink it when it is taller (or wider) than the window
+  pk.style.transform = ''; let r = pk.getBoundingClientRect(); const W = innerWidth, Hh = innerHeight;
+  const k = Math.min(1, (Hh-16)/r.height, (W-16)/r.width);
+  if(k<1){ pk.style.transformOrigin = 'top left'; pk.style.transform = `scale(${k})`; r = {width:r.width*k, height:r.height*k}; }
+  let left = x + 18; if(left + r.width > W - 8) left = Math.max(8, x - r.width - 18);
+  let top = Math.min(Math.max(8, y - r.height/2), Hh - r.height - 8);
+  pk.style.left = left+'px'; pk.style.top = Math.max(8,top)+'px';
+}
+function hidePeek(){ const pk = $('#peek'); if(pk) pk.hidden = true; }
+function wirePeek(){
+  if($('#peek')) return;
+  const pk = document.createElement('div'); pk.id='peek'; pk.hidden = true; pk.setAttribute('aria-hidden','true'); document.body.appendChild(pk);
+  document.addEventListener('pointermove', e=>{ if(e.pointerType!=='mouse') return; const t = e.target.closest && e.target.closest('[data-upgrade], .lspot, .card, .tile, .hatch, .gcs'); if(t && !t.closest('#peek')) showPeek(t, e.clientX, e.clientY); else hidePeek(); }, {passive:true});
+  document.addEventListener('scroll', hidePeek, {passive:true, capture:true});
+  let timer = null, held = false;
+  document.addEventListener('touchstart', e=>{ const t = e.target.closest && e.target.closest('.card, .tile, .hatch, .gcs'); if(!t) return; const p = e.touches[0];
+    timer = setTimeout(()=>{ held = true; showPeek(t, p.clientX, p.clientY); }, 450); }, {passive:true});
+  const end = e => { clearTimeout(timer); if(held){ held = false; hidePeek(); if(e && e.cancelable) e.preventDefault(); } };
+  document.addEventListener('touchend', end); document.addEventListener('touchmove', ()=>clearTimeout(timer), {passive:true}); document.addEventListener('touchcancel', end);
+  document.addEventListener('contextmenu', e=>{ if(e.target.closest && e.target.closest('.card, .tile, .hatch')) e.preventDefault(); });
+  document.addEventListener('click', hidePeek, true);
+}
+
+// ---------- boot ----------
+FW.boot = function(){
+  const saved = load();
+  if(saved && saved.settings) app.settings = saved.settings;
+  app.settings.sound = Object.assign({on:true, vol:0.6, chime:'bell', fx:true}, app.settings.sound||{}); FW.sound.settings = app.settings.sound;
+  document.addEventListener('pointerdown', FW.sound.unlock, {passive:true});
+  wirePeek();
+  const g = (location.hash.match(/g=([A-Z0-9]{5})/i)||[])[1];
+  if(g && FW.net.available()) return openOnline(g.toUpperCase(), false);
+  setupScreen();
+};
+FW.app = app; FW.ui = {render, act, chooseSpace, showReveal, showEnd};
+})();

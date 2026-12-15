@@ -1,0 +1,284 @@
+// Visual components: cubes, cards (CardCD template), board (ISS2 layout), rocket, hole tiles.
+(function(){
+const FW = globalThis.FW, R = FW.RES_INFO;
+const H = () => FW.helpers;
+const esc = t => String(t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+FW.esc = esc;
+
+// ---------- cube ----------
+function cube(r, size=26){
+  const c = R[r]; if(!c) return '';
+  return `<svg class="cube" width="${size}" height="${size}" viewBox="0 0 40 40" aria-label="${c.name}"><path d="M20 3 L36 11 L20 19 L4 11 Z" fill="${c.top}"/><path d="M4 11 L20 19 L20 37 L4 29 Z" fill="${c.front}"/><path d="M36 11 L20 19 L20 37 L36 29 Z" fill="${c.side}"/><text x="12" y="29" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="12" fill="${c.ink}">${c.letter}</text></svg>`;
+}
+FW.cube = cube;
+// Research = flask, Publicity = star: the same icons as the board tiles (icons.py), on a colored token disc.
+const ICON_PATH = { R:'<path d="M9 3h6"></path><path d="M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"></path><path d="M7.5 15h9"></path>',
+  P:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6z"></path>' };
+function token(kind, size=22){
+  const bg = kind==='R' ? '#7B61C9' : '#E0B320', ink = kind==='R' ? '#FFFFFF' : '#2A2000';
+  return `<svg class="tok" width="${size}" height="${size}" viewBox="0 0 24 24" aria-label="${kind==='R'?'Research':'Publicity'}"><circle cx="12" cy="12" r="11.5" fill="${bg}"/><g transform="translate(4.2 4.2) scale(0.65)" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICON_PATH[kind]}</g></svg>`;
+}
+FW.tokenIcon = token;
+FW.costHTML = function(cost, size=20){
+  const out = [];
+  if(cost.R) for(let k=0;k<cost.R;k++) out.push(token('R',size));
+  FW.RES.forEach(r => { const n = (cost[r]||0) + (cost.set||0); for(let k=0;k<n;k++) out.push(cube(r,size)); });
+  return `<span class="cost">${out.join('')}</span>`;
+};
+// Wooden animal meeples (design thread meeples.json): dark under-copy outline, tinted fill, clipped grain + light gradient.
+const MALIAS = {'red squirrel':'squirrel'};
+let meepleDefsDone = false;
+function meepleDefs(){
+  if(meepleDefsDone || typeof document==='undefined' || !FW.MEEPLES) return; meepleDefsDone = true;
+  const P = FW.MEEPLES.paths; let lines='';
+  for(let i=0;i<9;i++){ const y=8+i*10.5, a=2.2+(i%3); lines += `<path d="M-5 ${y.toFixed(1)} C 20 ${(y-a).toFixed(1)}, 35 ${(y+a).toFixed(1)}, 55 ${y.toFixed(1)} S 85 ${(y-a).toFixed(1)}, 105 ${(y+a*.6).toFixed(1)}" stroke="#000" stroke-opacity="${(0.10+0.05*(i%2)).toFixed(2)}" stroke-width="${(1.1+0.5*(i%3)).toFixed(1)}" fill="none"/>`; }
+  const d = document.createElementNS('http://www.w3.org/2000/svg','svg'); d.setAttribute('width','0'); d.setAttribute('height','0'); d.setAttribute('aria-hidden','true'); d.style.position='absolute';
+  d.innerHTML = `<defs><linearGradient id="mgW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.22"/></linearGradient>
+    <g id="mgrain">${lines}<rect width="100" height="100" fill="url(#mgW)"/></g>${Object.entries(P).map(([k,p])=>`<clipPath id="mc-${k}"><path d="${p}"/></clipPath>`).join('')}</defs>`;
+  document.body.appendChild(d);
+}
+function meepleAnimal(color, animal){
+  if(animal) return MALIAS[animal.toLowerCase()]||animal.toLowerCase();
+  const c = FW.COLORS.find(x=>x.hex===color); return c ? (MALIAS[c.animal.toLowerCase()]||c.animal.toLowerCase()) : null;
+}
+function meeple(color, size=22, label='', animal){
+  const a = meepleAnimal(color, animal); const d = a && FW.MEEPLES && FW.MEEPLES.paths[a];
+  if(!d) return `<svg class="meeple" width="${size}" height="${size}" viewBox="0 0 24 24" aria-label="${esc(label)}"><path d="M12 2 a4 4 0 1 1 0 8 a4 4 0 1 1 0-8 Z M5 22 L7 12 Q12 9 17 12 L19 22 Z" fill="${color}" stroke="#0A1426" stroke-width="1.5"/></svg>`;
+  meepleDefs();
+  return `<svg class="meeple" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(label)}"><path d="${d}" fill="#000" fill-opacity="0.4" stroke="#000" stroke-opacity="0.4" stroke-width="3" stroke-linejoin="round"/><path d="${d}" fill="${color}"/><g clip-path="url(#mc-${a})"><use href="#mgrain"/></g></svg>`;
+}
+// Ground Control token: the player's meeple on a small console disc.
+function gcToken(color, size=22, label=''){
+  return `<span class="gctok" style="--pc:${color};width:${size}px;height:${size}px" title="${esc(label)}">${meeple(color, Math.round(size*0.72), label)}</span>`;
+}
+FW.gcToken = gcToken;
+FW.meeple = meeple;
+
+// ---------- art ----------
+function art(kind, key){
+  const A = FW.ART || {};
+  if(kind==='event'){ const sc = (A.byEvent||{})[key]; return (A.scenes||{})[sc] || ''; }
+  return ((A[kind]||{})[key]) || '';
+}
+
+// ---------- event card (CardCD template: art + left resource strip) ----------
+const SYS = {o2:{label:'O₂', where:'O₂ Regulator'}, h2o:{label:'H₂O', where:'H₂O Regulator'}, solar:{label:'Power', where:'a spacewalk'}};
+function strip(value){
+  const keys = FW.RES.filter(r=>value[r]);
+  const segs = keys.map((k,ix)=>({k, n:value[k], first:ix===0}));
+  const single = segs.length===1;
+  return `<div class="strip">${segs.map(sg=>{ const c=R[sg.k]; return `<div class="seg" style="background:${c.spine};color:${c.spineInk};${sg.first?'':'border-top:3px solid #F4EFE6'}">
+    ${cube(sg.k,34)}<span class="cnt">${sg.n}</span><span class="vname">${c.name.toUpperCase()}</span>
+    ${single?`<div class="mirror">${cube(sg.k,34)}<span class="cnt">${sg.n}</span></div>`:''}</div>`; }).join('')}</div>`;
+}
+FW.eventCard = function(id, opts={}){
+  const e = H().ev(id);
+  let body = '';
+  if(e.kind==='ongoing'){
+    const sys = SYS[e.system];
+    body = `<div class="bars"><div class="bar loss"><span>Every round</span><b>−${e.loss} ${sys.label}</b></div>
+      <div class="bar fix"><span>Fix at<br>${sys.where}</span><span class="fixcost">${FW.RES.map(r=>Array(e.fix[r]||0).fill(cube(r,24)).join('')).join('')}</span></div></div>`;
+  } else if(e.kind==='hole'){
+    const h = FW.HOLES[e.hole];
+    body = `<div class="bars"><div class="bar loss"><span>Opens hole ${e.hole}</span><b>−${h.loss} O₂ / round</b></div>
+      <div class="bar fix"><span>Patch at<br>hole ${e.hole}</span><span class="fixcost">${FW.RES.map(r=>Array(h.cost[r]||0).fill(cube(r,22)).join('')).join('')}</span></div></div>`;
+  } else {
+    body = `<div class="effect">${esc(e.text)}</div>${e.hand?'<div class="handtag">Hand card • Control Panel</div>':''}`;
+  }
+  return `<div class="card event ${opts.cls||''}" data-card="${id}" style="${opts.style||''}">${strip(e.value)}
+    <div class="main"><div class="art">${art('event', id)}</div>
+      <div class="titles"><h3>${esc(e.title)}</h3>${e.flavor?`<p class="flavor">${esc(e.flavor)}</p>`:''}</div>
+      ${body}</div></div>`;
+};
+FW.cardBack = function(opts={}){
+  return `<div class="card back ${opts.cls||''}"><div class="backin"><span>FAREWELL</span><small>event</small></div></div>`;
+};
+FW.upgradeCard = function(id, s, p, opts={}){
+  const u = H().upg(id); const c = H().upgradeCost(s,u,p);
+  const text = (s.rules.C3 && u.textC3) ? u.textC3 : u.text;
+  // cost icons, each marked as owned or still needed by the player being shown
+  const need = {}; let have = 0, total = 0; const icons = [];
+  const add = (kind, n, own) => { for(let k=0;k<n;k++){ const got = p ? k < own : true; total++; if(got) have++; else need[kind]=(need[kind]||0)+1;
+    icons.push(`<span class="ci ${got?'':'need'}" title="${got?'Have':'Need'} ${kind==='R'?'Research':FW.RES_INFO[kind].name}">${kind==='R'?token('R',20):cube(kind,20)}</span>`); } };
+  add('R', c.R, p ? p.R : 0);
+  FW.RES.forEach(r => add(r, c.cubes[r]||0, p ? p.res[r] : 0));
+  const ok = p ? have===total : false;
+  const needTxt = Object.entries(need).map(([k,n])=>`${n} ${k==='R'?'Research':FW.RES_INFO[k].name}`).join(', ');
+  const status = p ? `<div class="have ${ok?'ok':''}">${ok?`${esc(p.name)} can build this`:`${esc(p.name)} has ${have} of ${total} · needs ${needTxt}`}</div>` : '';
+  return `<div class="card upgrade ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}">
+    <div class="main"><div class="art">${art('upgrades', id)}</div>
+    <div class="titles"><h3>${esc(u.name)}</h3></div><div class="effect">${esc(text)}</div>
+    ${status}<div class="bar cost"><span>Cost</span><span class="cost">${icons.join('')}</span></div></div></div>`;
+};
+FW.roleCard = function(id){
+  const r = FW.ROLES.find(x=>x.id===id) || FW.ALIEN;
+  return `<div class="card role"><div class="main"><div class="art">${art('roles', id)}</div><div class="kicker">Secret role</div><div class="titles"><h3>${esc(r.name)}</h3></div><div class="effect">${esc(r.text)}</div></div></div>`;
+};
+FW.charCard = function(id){
+  const r = FW.CHARACTERS.find(x=>x.id===id); if(!r) return '';
+  return `<div class="card char"><div class="main"><div class="art">${art('chars', id)}</div><div class="kicker">Specialty</div><div class="titles"><h3>${esc(r.name)}</h3></div><div class="effect">${esc(r.text)}</div></div></div>`;
+};
+
+// ---------- board (port of iss2.py) ----------
+const ZC = {life:'#2BB3A8', crew:'#F08A3C', sci:'#A08CF2', ops:'#6B97F7', ext:'#B4BDCB'};
+const SP = {
+ comm:['Comm Link','Send cards to Ground Control','ops'], cabin2:['Crew Cabin','Draw 2 event cards','crew'], cabin4:['Crew Cabin','Draw 4, keep 1','crew'],
+ kitchen:['Kitchen','+3 Food','crew'], med:['Medical Center','+3 Health','crew'], rec:['Rec Room','Trade with one player','crew'],
+ capsule:['Crew Capsule','Two crew lock a third in the Brig','ops'], o2:['O₂ Regulator','2 O → +3 O₂ · fix O₂ events','life'],
+ h2o:['H₂O Regulator','2 H + 1 O → +3 H₂O · fix H₂O events','life'], reactor:['Nuclear Reactor','Trade any 3 cubes → 1 cube','life'],
+ lab:['Laboratory','+1 Research','sci'], library:['Library','Research + Publicity → Paper','sci'], camera:['Video Camera','Take all Publicity here','sci'],
+ control:['Control Panel','Build an upgrade or play a card','ops'], airlock:['Airlock','Bring a partner, spacewalk next round','ext'],
+ walk:['Space Walk','Fix solar arrays · +1 Research, Publicity, cube','ext'], supply:['Supply Ship','Unload the docked rocket','ops']
+};
+const UPG_AT = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'], supply:['rocket','efficiency','recycler'], reactor:['reactor'], lab:['lab'], kitchen:['plants'], airlock:['airlock'], cabin2:['staffing']};
+FW.UPG_AT = UPG_AT;
+function minis(s, key){
+  const list = UPG_AT[key]; if(!list) return '';
+  return `<div class="minis">${list.map(u=>{ const built = s.upgrades.includes(u); const U = H().upg(u); return `<span class="mini7 ${built?'built':''}" data-upgrade="${u}" title="${esc(U?U.name:u)}${built?' (built)':''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${built?'#1B1500':'#C9BCF5'}" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>`; }).join('')}</div>`;
+}
+const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[645,800],
+  library:[475,232], camera:[475,352], med:[815,232], comm:[815,352], airlock:[985,352], walk:[985,560,220,'solar'],
+  o2:[405,560,220,'o2'], h2o:[405,690,220,'h2o'], kitchen:[815,560], rec:[815,680], reactor:[815,800] };
+const HATCH = {1:[600,220], 2:[940,220], 3:[940,690], 4:[770,788]};
+FW.LAYOUT = LAYOUT;
+
+function stars(){ let o=''; for(let i=1;i<70;i++) o+=`<circle cx="${(i*137)%1400}" cy="${(i*311)%1000}" r="${0.8+(i%3)*0.4}" fill="#6F86AD"/>`; return o; }
+function arr(x,y,w,h){ let l=''; for(let i=1;i<8;i++) l+=`<line x1="${x}" y1="${y+i*h/8}" x2="${x+w}" y2="${y+i*h/8}" stroke="#3E5F94" stroke-width="1"/>`; return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#1D3A66"/>${l}<line x1="${x+w/2}" y1="${y}" x2="${x+w/2}" y2="${y+h}" stroke="#3E5F94" stroke-width="1"/>`; }
+const BOARD_SVG = `<svg class="bg" width="1400" height="1000" viewBox="0 0 1400 1000" aria-hidden="true">${stars()}<!-- iss7 -->
+<circle cx="700" cy="2400" r="1520" fill="#0F2A4A"/><circle cx="700" cy="2400" r="1520" fill="none" stroke="#2E6DB0" stroke-width="3" opacity="0.7"/>
+${arr(205,300,70,195)}${arr(290,300,70,195)}${arr(205,541,70,195)}${arr(290,541,70,195)}${arr(1230,300,70,195)}${arr(1315,300,70,195)}${arr(1230,541,70,195)}${arr(1315,541,70,195)}
+<rect x="460" y="262" width="520" height="36" rx="18" fill="#26385A"/><rect x="400" y="607" width="580" height="36" rx="18" fill="#26385A"/>
+<rect x="698" y="104" width="44" height="790" rx="22" fill="#26385A"/><rect x="190" y="509" width="1200" height="18" rx="4" fill="#3A4A66"/>
+<path d="M156 904 L274 904" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/><path d="M342 904 C 420 960, 520 940, 566 880" fill="none" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/></svg>`;
+
+function slotHTML(s, sp, kindColor){
+  if(sp==='rec'){
+    const occ = H().occupants(s, 'rec');
+    return `<div class="recoval" style="border-color:${kindColor}">${occ.length?occ.map(o=>{ const p=s.players[o.player]; return o.kind==='robot'?robotIcon(18):meeple(FW.COLORS.find(c=>c.id===p.color).hex,20,p.name); }).join(''):'<span>any number of crew</span>'}</div>`;
+  }
+  const occ = sp==='walk' ? (s.board.walk||[]) : sp==='airlock' ? s.airlock : H().occupants(s, sp);
+  const n = sp==='walk' ? 2 : sp==='airlock' ? Math.max(2, occ.length) : H().slotsFor(s, sp);
+  let out = '';
+  for(let k=0;k<n;k++){
+    const o = occ[k];
+    if(o){ const p = s.players[o.player]; const col = FW.COLORS.find(c=>c.id===p.color).hex; out += `<div class="slot filled" title="${esc(p.name)}">${o.kind==='robot'?robotIcon(18):meeple(col,20,p.name)}</div>`; }
+    else { const extra = (sp==='lab'||sp==='med'||sp==='library') && k>=1 && !(sp==='lab'&&k===1&&s.players.length<4&&s.upgrades.includes('lab')) ; out += `<div class="slot" style="border-color:${kindColor}"></div>`; }
+  }
+  return out;
+}
+function robotIcon(size){ return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-label="Robot"><rect x="5" y="7" width="14" height="12" rx="3" fill="#B4BDCB" stroke="#0A1426" stroke-width="1.5"/><circle cx="9.5" cy="12.5" r="1.8" fill="#0A1426"/><circle cx="14.5" cy="12.5" r="1.8" fill="#0A1426"/><line x1="12" y1="3" x2="12" y2="7" stroke="#B4BDCB" stroke-width="2"/><circle cx="12" cy="3" r="1.6" fill="#E5484D"/></svg>`; }
+FW.robotIcon = robotIcon;
+
+function stackHTML(s, sys, color){
+  const cards = s.stacks[sys];
+  if(!cards.length) return `<div class="stack empty" style="border-color:${color};color:${color}">ONGOING<br>EVENTS</div>`;
+  const total = cards.reduce((a,id)=>a+H().ev(id).loss,0);
+  return `<div class="stack" data-stack="${sys}" title="Tap to see">${cards.slice(-3).map((id,k)=>`<div class="mini" style="top:${k*7}px">−${H().ev(id).loss}</div>`).join('')}<span class="stot">−${total}/rd</span></div>`;
+}
+function tile(s, key, x, y, w, stack){
+  const B = (FW.BOARD7||{}).spaces||{}; const b = B[key];
+  const isSpace = true;
+  const closed = s.flags && s.flags.closed && s.flags.closed[key];
+  const now = `${s.phase}.${s.round}`;
+  const extra = key==='airlock' && s.airlock.length ? `<div class="inside">${s.airlock.some(a=>a.since!==now)?'Ready to spacewalk':'Spacewalk next round'}</div>` : '';
+  const acc = key==='o2' && s.accrue.o2 ? ` +${s.accrue.o2}C waiting` : key==='kitchen' && s.accrue.kitchen.O ? ` +${s.accrue.kitchen.O}O waiting` : key==='walk' && s.accrue.walk ? ` +${s.accrue.walk}H waiting` : key==='supply' && s.accrue.supply ? ` +${s.accrue.supply}Al waiting` : key==='camera' ? ` ${s.camera} Publicity here` : '';
+  if(!b){
+    const [name, eff, z] = SP[key]; const c = ZC[z];
+    return `<div class="tile ${isSpace?'space':''} ${closed?'closed':''}" data-space="${isSpace?key:''}" style="left:${x}px;top:${y}px;width:${w||150}px">
+    <div class="band" style="background:${c}"></div>
+    <div class="tin"><div class="tcol"><span class="tname">${name}</span><span class="teff">${eff}${acc?`<b class="acc">${acc}</b>`:''}</span>
+    <div class="slots">${slotHTML(s,key,c)}</div>${extra}</div>${stack?stackHTML(s,stack,c):''}</div>${closed?'<div class="closedtag">Closed this round</div>':''}</div>`;
+  }
+  const c = b.color;
+  const expOff = key==='capsule' && s.rules && s.rules.C2;
+  return `<div class="tile t7 ${isSpace?'space':''} ${closed?'closed':''} ${expOff?'expoff':''}" data-space="${isSpace?key:''}" data-tile="${key}" style="left:${x}px;top:${y}px;width:${w||150}px">${b.scene}
+    <div class="band" style="background:${c}"></div>
+    <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon}</span><span class="tname">${esc(b.name)}</span></div>
+    <div class="formula">${b.formula}</div>${acc?`<b class="acc">${acc}</b>`:''}
+    <div class="slots">${slotHTML(s,key,c)}${minis(s,key)}</div>${extra}</div>${stack?stackHTML(s,stack,c):''}</div>${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>`;
+}
+function tracks(s){
+  const names = [['food','Food'],['power','Power'],['o2','O₂'],['h2o','H₂O']];
+  return `<div class="tracks"><span class="lbl">LIFE SUPPORT</span><div class="tcols">${names.map(([k,nm])=>{
+    let cells=''; for(let v=20;v>=1;v--){ const cls = v>12?'g':v>5?'o':'r'; cells += `<div class="tc ${cls} ${s.tracks[k]===v?'on':''}">${s.tracks[k]===v?`<span class="mark">${v}</span>`:v}</div>`; }
+    return `<div class="tcolumn" data-track="${k}"><div class="th" title="${nm}">${(FW.BOARD7&&FW.BOARD7.tracks[k])||nm}</div>${cells}<div class="tc z ${s.tracks[k]===0?'on':''}">☠</div></div>`; }).join('')}</div>
+    <div class="legend"><span><b class="o">6–12</b> −1 health each round</span><span><b class="r">1–5</b> −2 health each round</span></div></div>`;
+}
+function money(v){ return v<=0 ? '$0' : v>=10 ? `$${(v/10).toFixed(1).replace('.0','')}B` : `$${v*100}M`; }
+FW.money = money;
+FW.fundingTrack = function(s){
+  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const max = Math.max(12, goals[2]+1, s.funding+1);
+  let fund=''; for(let v=0; v<=Math.min(max,15); v++){ const gi = goals.indexOf(v); const g = gi>=0;
+    fund += `<div class="fc ${g?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${money(v)}${g?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${money(v)}${g?`<small>Goal ${['I','II','III'][gi]}</small>`:''}</div>`; }
+  return `<div class="fund">${fund}</div><div class="fgoals">${[1,2,3].map(ph=>`<span class="${s.phase===ph?'now':''}">Phase ${['I','II','III'][ph-1]} goal <b>${money(goals[ph-1])}</b></span>`).join('')}</div>`;
+};
+FW.phasePips = s => timeline(s);
+function timeline(s){
+  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const blocks = [1,2,3].map(ph=>`<div class="phase ${s.phase===ph?'now':''}"><span class="pn">Phase ${['I','II','III'][ph-1]}</span><span class="rl">Rounds</span><div class="pips">${[1,2,3].map(rd=>{ const done = ph<s.phase||(ph===s.phase&&rd<s.round), cur = ph===s.phase&&rd===s.round; return `<div class="pip ${done?'done':''} ${cur?'cur':''}" title="Phase ${ph}, round ${rd}${cur?' (now)':done?' (done)':''}">${rd}</div>`; }).join('')}</div></div>`).join('');
+  const max = Math.max(12, goals[2]+1, s.funding+1);
+  let fund=''; for(let v=0; v<=Math.min(max,15); v++){ const gi = goals.indexOf(v); const g = gi>=0;
+    fund += `<div class="fc ${g?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${money(v)}${g?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${money(v)}${g?`<small>Goal ${['I','II','III'][gi]}</small>`:''}</div>`; }
+  return `<div class="phases">${blocks}</div>`;
+}
+function rocketSmall(){ return `<svg width="26" height="49" viewBox="0 0 26 50" aria-label="Rocket"><path d="M13 1 Q22 10 22 22 L22 38 L4 38 L4 22 Q4 10 13 1 Z" fill="#F4F1EA"/><path d="M4 30 L0 44 L4 40 Z M22 30 L26 44 L22 40 Z" fill="#F08A3C"/><rect x="8" y="17" width="10" height="12" rx="2" fill="#1E2A44"/><path d="M9 38 L13 49 L17 38 Z" fill="#FFB45C"/></svg>`; }
+FW.rocketSmallSVG = () => rocketSmall();
+function pads(s){
+  const lab = ['VAB (Ground Control)','Launch pad'];
+  const p12 = [[60,872],[250,872]].map(([x,y],k)=>`<div class="pad" style="left:${x}px;top:${y}px"><div class="ring ${s.rocket.pos===k+1?'here':''}">${s.rocket.pos===k+1?rocketSmall():k+1}</div><span>${lab[k]}</span></div>`).join('');
+  // position 3: a rocket-shaped berth cut into the Supply Ship (iss7.py berth)
+  const docked = s.rocket.pos===3;
+  const berth = `<div class="berth ${docked?'here':''}" style="left:566px;top:806px" title="Rocket berth: position 3, docked">${docked?rocketSmall():'<b>3</b><small>ROCKET<br>BERTH</small>'}</div><div class="berthlink" style="left:636px;top:856px"></div>`;
+  return p12 + berth;
+}
+function arrowDown(x,y,h,c='#7B61C9'){ return `<svg class="aarrow" width="24" height="${h}" style="position:absolute;left:${x-12}px;top:${y}px" aria-hidden="true"><line x1="12" y1="0" x2="12" y2="${h-10}" stroke="${c}" stroke-width="3" stroke-dasharray="6 4"/><path d="M4 ${h-12} L12 ${h} L20 ${h-12} Z" fill="${c}"/></svg>`; }
+function hatch(s, n, x, y){
+  const open = s.holes[n]; const occ = H().occupants(s,'hole'+n);
+  if(!open) return `<div class="hatch closed" style="left:${x}px;top:${y}px" title="Hole ${n} (sealed)">${n}</div>`;
+  const h = FW.HOLES[n];
+  return `<div class="hatch open space" data-space="hole${n}" style="left:${x-36}px;top:${y-34}px"><span class="bk">BREACH ${n}</span><b>−${h.loss} O₂</b><span class="every">every round</span><span class="fx">Fix ${Object.entries(h.cost).map(([k,v])=>v+' '+k).join(' + ')}</span>${occ.length?'<div class="hocc">patched</div>':''}</div>`;
+}
+function boardLegend(){
+  const B = FW.BOARD7; if(!B) return '';
+  return `<div class="b7legend"><div class="lg-p">${B.purposes.map(p=>`<span><i style="background:${p.color}"></i>${esc(p.text)}</span>`).join('')}</div>
+    <div class="lg-i">${B.legend.map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
+}
+FW.boardHTML = function(s){
+  let tiles = '';
+  for(const [k,v] of Object.entries(LAYOUT)) tiles += tile(s, k, v[0], v[1], v[2], v[3]);
+  const brig = s.brig ? `<div class="brig" style="left:802px;top:120px">Brig: ${meeple(FW.COLORS.find(c=>c.id===s.players[s.brig.player].color).hex,18)} ${esc(s.players[s.brig.player].name)}</div>` : '';
+  const dead = s.players.reduce((a,p)=>a+p.dead,0), home = s.players.reduce((a,p)=>a+p.sentHome,0);
+  return `<div class="board" style="width:1400px;height:1000px">${BOARD_SVG}
+    <div class="brand"><span>FAREWELL</span><small>Space station</small></div>
+    ${tracks(s)}${tiles}${arrowDown(1060,468,88)}${pads(s)}
+    ${[1,2,3,4].map(n=>hatch(s,n,HATCH[n][0],HATCH[n][1])).join('')}${brig}
+    ${boardLegend()}
+    <div class="lost" style="left:1160px;top:905px"><div>Dead<b>${dead}</b></div><div>Sent home<b>${home}</b></div></div>
+  </div>`;
+};
+
+// ---------- rocket piece (RocketPiece2) ----------
+FW.rocketHTML = function(s){
+  const cap = H().capacity(s); const load = []; FW.RES.forEach(r=>{ for(let k=0;k<(s.rocket.cargo[r]||0);k++) load.push(r); });
+  const cols = 4, rows = Math.ceil(cap/cols);
+  let cells = '';
+  for(let k=0;k<cap;k++){ const r=Math.floor(k/cols), c=k%cols; const x=62+c*34, y=190+r*34; const cubeR = load[k];
+    cells += cubeR ? `<g transform="translate(${x},${y})"><rect width="28" height="28" rx="6" fill="${FW.RES_INFO[cubeR].front}" stroke="#1E2A44" stroke-width="2"/><text x="14" y="19" text-anchor="middle" font-family="Inter" font-weight="800" font-size="11" fill="${FW.RES_INFO[cubeR].ink}">${FW.RES_INFO[cubeR].letter}</text></g>` : `<rect x="${x}" y="${y}" width="28" height="28" rx="6" fill="#FFFFFF" stroke="#1E2A44" stroke-width="2"/>`; }
+  const bayH = 8 + rows*34; const fy = 182+bayH+12;
+  const h = fy + 90 + 90;
+  return `<svg class="rocket" viewBox="0 0 260 ${h}" aria-label="Rocket: ${load.length} of ${cap} cubes, ${s.rocket.food} food">
+<path d="M130 8 C 196 60, 214 130, 214 180 L46 180 C 46 130, 64 60, 130 8 Z" fill="#F4F1EA" stroke="#1E2A44" stroke-width="3"/>
+<circle cx="130" cy="110" r="26" fill="#0F2A4A" stroke="#1E2A44" stroke-width="3"/><circle cx="130" cy="110" r="14" fill="#6B97F7"/>
+<rect x="46" y="176" width="168" height="${fy+90-176+6}" fill="#F4F1EA" stroke="#1E2A44" stroke-width="3"/>
+<rect x="54" y="182" width="152" height="${bayH}" rx="10" fill="#E4E9F2" stroke="#1E2A44" stroke-width="2"/>${cells}
+<rect x="54" y="${fy}" width="152" height="80" rx="10" fill="#FCEBDD" stroke="#C8611F" stroke-width="2"/>
+<text x="130" y="${fy+30}" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="16" fill="#6B300B">FOOD BAY ×${s.rocket.food}</text>
+<text x="130" y="${fy+52}" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" fill="#6B300B">each token = ${(s.rules.C3&&s.upgrades.includes('supplychain'))?3:2}× players</text>
+<rect x="46" y="${fy+90}" width="168" height="10" fill="#F08A3C"/>
+<path d="M46 ${fy+14} L6 ${fy+114} L6 ${fy+144} L46 ${fy+104} Z" fill="#F08A3C" stroke="#1E2A44" stroke-width="3"/>
+<path d="M214 ${fy+14} L254 ${fy+114} L254 ${fy+144} L214 ${fy+104} Z" fill="#F08A3C" stroke="#1E2A44" stroke-width="3"/>
+<path d="M90 ${fy+100} L170 ${fy+100} L156 ${fy+132} L104 ${fy+132} Z" fill="#3A4A66" stroke="#1E2A44" stroke-width="3"/>
+<path d="M108 ${fy+134} L130 ${fy+176} L152 ${fy+134} Z" fill="#FFB45C"/></svg>`;
+};
+})();

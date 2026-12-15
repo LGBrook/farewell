@@ -1,0 +1,37 @@
+rules_version = '2';
+// Farewell online play. Paste into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /games/{code} {
+      // anyone signed in (anonymous is fine) can read a game they have the code for
+      allow read: if request.auth != null;
+      // create a new game; seats start empty
+      allow create: if request.auth != null && code.size() == 5
+                    && request.resource.data.keys().hasOnly(['v', 'opts', 'seats', 'build', 'createdAt']);
+      // only the seats map may change, and only your own seat (take an open seat, or leave yours)
+      allow update: if request.auth != null
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seats'])
+                    && seatChangeOk(resource.data.seats, request.resource.data.seats);
+      allow delete: if false;
+
+      // moves can only be created (never changed or deleted), by the device holding seat p;
+      // every device ignores a move whose JSON names a different player than p
+      match /moves/{n} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.keys().hasOnly(['m', 't', 'i', 'uid', 'p'])
+                      && request.resource.data.m is string && request.resource.data.m.size() < 20000
+                      && request.resource.data.p is int
+                      && get(/databases/$(database)/documents/games/$(code)).data.seats[string(request.resource.data.p)].uid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+    function seatChangeOk(before, after) {
+      let changed = after.diff(before).affectedKeys();
+      return changed.size() == 1 && (
+        (before[changed.toList()[0]] == null && after[changed.toList()[0]].uid == request.auth.uid) ||
+        (before[changed.toList()[0]] != null && before[changed.toList()[0]].uid == request.auth.uid && after[changed.toList()[0]] == null));
+    }
+  }
+}
