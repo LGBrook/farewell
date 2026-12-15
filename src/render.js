@@ -136,7 +136,7 @@ function minis(s, key){
   const list = UPG_AT[key]; if(!list) return '';
   return `<div class="minis">${list.map(u=>{ const built = s.upgrades.includes(u); const U = H().upg(u); return `<span class="mini7 ${built?'built':''}" data-upgrade="${u}" title="${esc(U?U.name:u)}${built?' (built)':''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${built?'#1B1500':'#C9BCF5'}" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>`; }).join('')}</div>`;
 }
-const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[645,800],
+const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[585,800,210],
   library:[475,232], camera:[475,352], med:[815,232], comm:[815,352], airlock:[985,352], walk:[985,560,220,'solar'],
   o2:[405,560,220,'o2'], h2o:[405,690,220,'h2o'], kitchen:[815,560], rec:[815,680], reactor:[815,800] };
 const HATCH = {1:[600,220], 2:[940,220], 3:[940,690], 4:[770,788]};
@@ -149,7 +149,7 @@ const BOARD_SVG = `<svg class="bg" width="1400" height="1000" viewBox="0 0 1400 
 ${arr(205,300,70,195)}${arr(290,300,70,195)}${arr(205,541,70,195)}${arr(290,541,70,195)}${arr(1230,300,70,195)}${arr(1315,300,70,195)}${arr(1230,541,70,195)}${arr(1315,541,70,195)}
 <rect x="460" y="262" width="520" height="36" rx="18" fill="#26385A"/><rect x="400" y="607" width="580" height="36" rx="18" fill="#26385A"/>
 <rect x="698" y="104" width="44" height="790" rx="22" fill="#26385A"/><rect x="190" y="509" width="1200" height="18" rx="4" fill="#3A4A66"/>
-<path d="M156 904 L274 904" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/><path d="M342 904 C 420 960, 520 940, 566 880" fill="none" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/></svg>`;
+<path d="M156 904 L274 904" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/><path d="M342 904 C 390 930, 430 900, 470 868" fill="none" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/></svg>`;
 
 function slotHTML(s, sp, kindColor){
   if(sp==='rec'){
@@ -191,11 +191,14 @@ function tile(s, key, x, y, w, stack){
   }
   const c = b.color;
   const expOff = key==='capsule' && s.rules && s.rules.C2;
-  return `<div class="tile t7 ${isSpace?'space':''} ${closed?'closed':''} ${expOff?'expoff':''}" data-space="${isSpace?key:''}" data-tile="${key}" style="left:${x}px;top:${y}px;width:${w||150}px">${b.scene}
+  const D = key==='supply' && (FW.BOARD7||{}).dock;
+  const dockStyle = D ? `;height:${D.h}px;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${D.padL}px` : '';
+  const dockEdge = D ? `<svg class="dockedge" width="${D.w}" height="${D.h}" style="position:absolute;left:${x}px;top:${y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
+  return `<div class="tile t7 ${isSpace?'space':''} ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''}" data-space="${isSpace?key:''}" data-tile="${key}" style="left:${x}px;top:${y}px;width:${w||150}px${dockStyle}"${D?` data-dock="nose-cutout"`:''}>${b.scene}
     <div class="band" style="background:${c}"></div>
     <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon}</span><span class="tname">${esc(b.name)}</span></div>
     <div class="formula">${b.formula}</div>${acc?`<b class="acc">${acc}</b>`:''}
-    <div class="slots">${slotHTML(s,key,c)}${minis(s,key)}</div>${extra}</div>${stack?stackHTML(s,stack,c):''}</div>${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>`;
+    <div class="slots">${slotHTML(s,key,c)}${minis(s,key)}</div>${extra}</div>${stack?stackHTML(s,stack,c):''}</div>${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>` + dockEdge;
 }
 function tracks(s){
   const names = [['food','Food'],['power','Power'],['o2','O₂'],['h2o','H₂O']];
@@ -227,9 +230,12 @@ FW.rocketSmallSVG = () => rocketSmall();
 function pads(s){
   const lab = ['VAB (Ground Control)','Launch pad'];
   const p12 = [[60,872],[250,872]].map(([x,y],k)=>`<div class="pad" style="left:${x}px;top:${y}px"><div class="ring ${s.rocket.pos===k+1?'here':''}">${s.rocket.pos===k+1?rocketSmall():k+1}</div><span>${lab[k]}</span></div>`).join('');
-  // position 3: a rocket-shaped berth cut into the Docking Bay (iss7.py berth)
-  const docked = s.rocket.pos===3;
-  const berth = `<div class="berth ${docked?'here':''}" style="left:566px;top:806px" title="Rocket berth: position 3, docked">${docked?rocketSmall():'<b>3</b><small>ROCKET<br>BERTH</small>'}</div><div class="berthlink" style="left:636px;top:856px"></div>`;
+  // position 3: the rocket lies on its side, nose fitted into the Docking Bay's cutout (design iss7.py docked_rocket)
+  const D = (FW.BOARD7||{}).dock; const docked = s.rocket.pos===3;
+  let berth = '';
+  if(D){ const [x,y] = LAYOUT.supply, tx = x + D.L, ty = y + D.h/2, tail = x + D.tail;
+    berth = `<svg class="dockrocket ${docked?'here':''}" width="1400" height="1000" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(90) scale(${D.scale.toFixed(4)}) translate(-130 -8)">${docked?D.full:D.empty}</g></svg>`
+      + (docked ? '' : `<div class="docklabel" style="left:${Math.round(tail+14)}px;top:${Math.round(ty-20)}px;width:${Math.round(D.L-D.tail-18)}px" title="Rocket spot 3: docked"><b>3</b><small>DOCKED<br>ROCKET</small></div>`); }
   return p12 + berth;
 }
 function arrowDown(x,y,h,c='#7B61C9'){ return `<svg class="aarrow" width="24" height="${h}" style="position:absolute;left:${x-12}px;top:${y}px" aria-hidden="true"><line x1="12" y1="0" x2="12" y2="${h-10}" stroke="${c}" stroke-width="3" stroke-dasharray="6 4"/><path d="M4 ${h-12} L12 ${h} L20 ${h-12} Z" fill="${c}"/></svg>`; }

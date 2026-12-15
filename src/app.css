@@ -603,3 +603,11 @@ ul.seats{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:col
 ul.seats li{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-left:4px solid var(--pc);border-radius:10px;background:#0E1A30}
 ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.5px}
 .chip.online{border-color:#2BB3A8;color:#7FE3D9;min-height:0;padding:4px 10px}
+
+.tile.dock .tin{padding-left:var(--dockpad,65px)}
+.docklabel{position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;color:#6B97F7;pointer-events:none}
+.docklabel b{font-family:var(--head);font-size:20px}
+.docklabel small{font-size:8.5px;font-weight:700;color:#B8C6DE;line-height:1.2}
+.dockrocket.here{filter:drop-shadow(0 0 8px #6B97F7)}
+.tile.dock.avail{box-shadow:none !important;animation:none}
+.tile.dock.avail + .dockedge path{stroke:var(--gold);stroke-width:4;filter:drop-shadow(0 0 8px rgba(255,214,107,.8))}
