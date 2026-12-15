@@ -84,8 +84,12 @@ FW.RULES = [
  {id:'C4', name:'Full-set upgrades', desc:'The 4 biggest upgrades cost one of each cube plus Research.'},
  {id:'C5', name:'4-step round', desc:'Events, Actions, Upkeep, Reset. Upkeep sweeps the tracks left to right.'},
  {id:'C6', name:'Overflow waits', desc:'Order cards that do not fit on the rocket wait for the next flight instead of being discarded.'},
- {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true}
+ {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true},
+ {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'}
 ];
+// C8: events per round added for the player count (printed on the setup card)
+FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};
+FW.eventsPerRound = (s, phase) => Math.max(1, (phase||s.phase) + FW.DIFFICULTY[s.difficulty].eventsExtra + ((s.rules && s.rules.C8) ? (FW.PLAYER_EVENTS[s.players.length]||0) : 0));
 
 FW.DIFFICULTY = {
  easy:   {name:'Easy',   startTrack:20, goals:[2,5,8],  eventsExtra:0, startHealth:10, label:'Lower funding goals, one fewer event each round.'},

@@ -10,10 +10,12 @@ const NP = (process.argv[3]||'3,4,5,6').split(',').map(Number);
 const DIFF = (process.argv[4]||'easy,normal,hard').split(',');
 const preset = process.argv[5]||'streamlined';
 const which = process.argv[6]||'smart';
-const RULES = preset==='original' ? {} : {C2:true, C4:true, C5:true, C6:true};
+const RULES = preset==='original' ? {} : {C2:true, C4:true, C5:true, C6:true, C8:!process.env.NOC8};
 const bot = which==='weak' ? globalThis.FWBOT.botMove : globalThis.FWBOT2.botMove;
 
 const PEX = {}; (process.env.PEXTRA||'').split(',').filter(Boolean).forEach(x=>{ const [a,b]=x.split(':'); PEX[a]=+b; });
+if(process.env.EVONLY){ for(const k of ['easy','hard']) Object.assign(FW.DIFFICULTY[k], {startTrack:20, goals:[3,7,11], startHealth:10}); if(process.env.EVONLY==='3') FW.DIFFICULTY.hard.eventsExtra = 3; }
+if(process.env.NORMAL_TRACK) FW.DIFFICULTY.normal.startTrack = +process.env.NORMAL_TRACK;
 const BASE = JSON.parse(JSON.stringify(FW.DIFFICULTY));
 function play(np, diff, seed){
   for(const k in BASE) FW.DIFFICULTY[k].eventsExtra = BASE[k].eventsExtra + (PEX[np]||0);

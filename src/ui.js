@@ -287,7 +287,7 @@ function gcPanel(s){
   let cells=''; for(let v=1; v<=top; v++){ const gi = goals.indexOf(v);
     cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
   // events that hit the station each round: phase + difficulty shift (Normal 2/3/4)
-  const evN = p => Math.max(1, p + FW.DIFFICULTY[s.difficulty].eventsExtra);
+  const evN = p => FW.eventsPerRound(s, p);
   const ph = [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${[1,2,3].map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span>goal <em>${FW.money(goals[p-1])}</em><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
   const lights = [1,2,3].map(n=>`<span class="light ${s.rocket.pos===n?'on':''}"><b>${n}</b><small>${['VAB','Pad','Docked'][n-1]}</small></span>`).join('');
   // Load: default = one tile with a spot per element (rulebook loading); option C3 = a single Load space (choose orders)
@@ -427,7 +427,7 @@ function renderDock(s, pr, who){
   const mine = (p ? `<button class="ghost sm" id="b-mine">My role${p.character?' & specialty':''}</button>` : '') + hideBtn;
   if(pr.type==='submit'){
     if(!p.hand.includes(app.pick)) app.pick = null;
-    const n = s.phase+FW.DIFFICULTY[s.difficulty].eventsExtra;
+    const n = FW.eventsPerRound(s);
     d.innerHTML = `<div class="dock-head"><b>${esc(p.name)}: pick an event card to submit face down</b><small>Hover a card to see it big. All submitted cards plus one from the deck are shuffled, and ${n} of them hit the station (Phase ${['I','II','III'][s.phase-1]}: ${n} events a round).</small>
       <span class="dock-btns">${mine}<button class="primary" id="b-submit" ${app.pick?'':'disabled'}>${app.pick?`Submit ${esc(H.ev(app.pick).title)}`:'Select a card'}</button></span></div>
       <div class="hand">${p.hand.map(id=>FW.eventCard(id,{cls:'pickable'+(id===app.pick?' sel':'')})).join('')}</div>`;
@@ -856,7 +856,7 @@ function showRules(){
   const s = app.s;
   modal(`<h2>Rules in this game</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra} are revealed.</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, Brig token sent home, hands to 3.</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, Brig token sent home, hands to 3.</li></ol>`, {cls:'wide'});
 }
 function showHelp(){
   modal(`<h2>How to play (quick)</h2>

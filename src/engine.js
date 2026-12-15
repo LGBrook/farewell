@@ -154,7 +154,7 @@ function revealEvents(s){
   const pool = Object.values(s.submissions).filter(x=>x);
   pool.push(drawCard(s));
   shuffle(s, pool);
-  const n = Math.max(1, s.phase + FW.DIFFICULTY[s.difficulty].eventsExtra);
+  const n = FW.eventsPerRound(s);
   const shown = pool.slice(0, n), unused = pool.slice(n);
   s.discard.push(...unused);
   s.revealed = shown;
