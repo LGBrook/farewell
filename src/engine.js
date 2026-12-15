@@ -627,7 +627,8 @@ function startUnload(s, i, auto){
   s.rocket.food = 0;
   if(s.accrue.supply && !auto){ s.players[i].res.Al += s.accrue.supply; s.accrue.supply=0; }
   const order = []; for(let k=0;k<n;k++){ const j=(i+k)%n; if(tokensOwned(s,s.players[j])>0) order.push(j); }
-  if(rocketLoad(s)>0) s.queue.push({type:'supplyPick', player:order[0], order, idx:0, left:UNLOAD_PICK, why:'Supply Ship'});
+  if(!order.length && rocketLoad(s)>0){ s.rocket.cargo = {}; log(s, 'Nobody is left to unload the rocket.'); }
+  if(order.length && rocketLoad(s)>0) s.queue.push({type:'supplyPick', player:order[0], order, idx:0, left:UNLOAD_PICK, why:'Supply Ship'});
   s.rocket.pos = s.upgrades.includes('efficiency') ? 2 : 1;
   if(s.rocket.waitingFood){ s.rocket.food += s.rocket.waitingFood; s.rocket.waitingFood = 0; }
   log(s, auto ? 'The docked rocket unloads automatically.' : `${pname(s,i)} unloads the rocket at the Supply Ship.`, 'good');
