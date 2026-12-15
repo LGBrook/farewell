@@ -612,7 +612,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .chip.online{border-color:#2BB3A8;color:#7FE3D9;min-height:0;padding:4px 10px}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 21:11 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 21:20 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -1933,6 +1933,8 @@ async function firebaseBackend(cfg){
   await loadScript('fb.js');
   const F = globalThis.FWFirebase;
   const app = F.initializeApp(cfg); const auth = F.getAuth(app); const db = F.getFirestore(app);
+  // developer testing against the local Firebase emulators: add ?emu=1 to the address (localhost only)
+  if(/[?&]emu=1/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)){ F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings:true}); F.connectFirestoreEmulator(db, '127.0.0.1', 8085); }
   const user = await new Promise((res, rej) => { const off = F.onAuthStateChanged(auth, u => { if(u){ off(); res(u); } }); F.signInAnonymously(auth).catch(rej); });
   const gref = c => F.doc(db, 'games', c);
   return { name:'firebase', uid:user.uid,

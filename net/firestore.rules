@@ -27,11 +27,16 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
-    function seatChangeOk(before, after) {
-      let changed = after.diff(before).affectedKeys();
-      return changed.size() == 1 && (
-        (before[changed.toList()[0]] == null && after[changed.toList()[0]].uid == request.auth.uid) ||
-        (before[changed.toList()[0]] != null && before[changed.toList()[0]].uid == request.auth.uid && after[changed.toList()[0]] == null));
+    // exactly one seat changes: an open seat taken by this device, or this device's seat left open
+    function seatOk(b, a, k) {
+      return a.diff(b).affectedKeys().hasOnly([k]) && (
+        (b[k] == null && a[k].uid == request.auth.uid && a[k].keys().hasOnly(['uid', 'name'])) ||
+        (b[k] != null && b[k].uid == request.auth.uid && a[k] == null));
+    }
+    function seatChangeOk(b, a) {
+      return a.keys().hasOnly(['0', '1', '2', '3', '4', '5']) && b.keys().hasAll(a.keys()) && (
+        seatOk(b, a, '0') || seatOk(b, a, '1') || seatOk(b, a, '2') ||
+        seatOk(b, a, '3') || seatOk(b, a, '4') || seatOk(b, a, '5'));
     }
   }
 }

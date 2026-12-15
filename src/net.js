@@ -36,6 +36,8 @@ async function firebaseBackend(cfg){
   await loadScript('fb.js');
   const F = globalThis.FWFirebase;
   const app = F.initializeApp(cfg); const auth = F.getAuth(app); const db = F.getFirestore(app);
+  // developer testing against the local Firebase emulators: add ?emu=1 to the address (localhost only)
+  if(/[?&]emu=1/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)){ F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings:true}); F.connectFirestoreEmulator(db, '127.0.0.1', 8085); }
   const user = await new Promise((res, rej) => { const off = F.onAuthStateChanged(auth, u => { if(u){ off(); res(u); } }); F.signInAnonymously(auth).catch(rej); });
   const gref = c => F.doc(db, 'games', c);
   return { name:'firebase', uid:user.uid,
