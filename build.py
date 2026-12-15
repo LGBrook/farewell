@@ -50,6 +50,7 @@ def build_board7():
                      'color': col, 'purpose': label}
     # Supply Ship: 3 cubes per pick (decided Dec 15) until the design generator says so too
     spaces['supply']['formula'] = spaces['supply']['formula'].replace('you 2<', 'you 3<').replace('each crew 2<', 'each crew 3<')
+    spaces['supply']['name'] = 'Docking Bay'   # Shawna renamed it (Dec 15)
     for n in (1, 2, 3, 4):
         spaces['hole%d' % n] = {'formula': icons.hole_formula(n, '#FFFFFF')}
     tracks = {k: icons.tsym(t, 24) for k, t in (('food', 'Food'), ('power', 'Power'), ('o2', 'O₂'), ('h2o', 'H₂O'))}
@@ -82,7 +83,7 @@ def build_gc7():
     W_ = ns.get('W_', '#FFFFFF'); row, arrow, num, ic = ns['row'], ns['arrow'], ns['num'], ns['icon']
     crew = ns['PURPOSE']['crew'][0]
     out['launch'] = {'name': 'Launch', 'icon': ic('rocket', 17, '#FFFFFF'), 'formula': row(arrow(W_), ic('rocket', 18, W_), num('1', W_), arrow(W_), num('2', W_)),
-                     'note': 'Rocket moves from the VAB to the pad. It docks at the Supply Ship (3) at round end.', 'color': crew, 'purpose': ns['PURPOSE']['crew'][2]}
+                     'note': 'Rocket moves from the VAB to the pad. It docks at the Docking Bay (3) at round end.', 'color': crew, 'purpose': ns['PURPOSE']['crew'][2]}
     out['load'] = {'name': 'Load', 'icon': ic('crate', 17, '#FFFFFF'), 'formula': row(ic('card', 18, W_), arrow(W_), ic('rocket', 18, W_), num('choose orders', W_)),
                    'note': 'Choose which face-up orders to load (as many as fit).', 'color': crew, 'purpose': ns['PURPOSE']['crew'][2]}
     icons_['crate'] = ic('crate', 17, '#FFFFFF'); icons_['card12'] = ic('card', 12, '#F2A0B6')

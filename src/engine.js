@@ -69,7 +69,7 @@ FW.SPACE_INFO = {
   airlock:{name:'Airlock', text:'Bring a partner in. Next round either of you may spacewalk (or leave and act elsewhere).'},
   cabin2:{name:'Bunk Room', text:'Draw 2 event cards.'},
   cabin4:{name:'Private Quarters', text:'Draw 4 event cards, keep 1 and discard the rest.'},
-  supply:{name:'Supply Ship', text:'Unload the docked rocket. You take 3 cubes, then everyone takes 3 in turn until it is empty.'},
+  supply:{name:'Docking Bay', text:'Unload the docked rocket. You take 3 cubes, then everyone takes 3 in turn until it is empty.'},
   kitchen:{name:'Kitchen', text:'+3 Food.'},
   rec:{name:'Rec Room', text:'Offer a trade of cubes, Research, Publicity and cards to one other player. They accept or decline. Any number of players can use the Rec Room.'},
   reactor:{name:'Nuclear Reactor', text:'Trade any 3 cubes for 1 cube of any type, as often as you like.'},
@@ -81,7 +81,7 @@ FW.SPACE_INFO = {
   food:{name:'Food Shipment', text:'Put 1 food token on the rocket (worth 2 Food per player).'},
   robot:{name:'Robot Control', text:'Take the robot. From next round it is an extra station token for you until the phase ends.'},
   draw1:{name:'Draw 1 Card', text:'Draw 1 event card straight into the orders pile.'},
-  launch:{name:'Launch', text:'Launch the loaded rocket to the launch pad. It docks at the Supply Ship at the end of the round.'},
+  launch:{name:'Launch', text:'Launch the loaded rocket to the launch pad. It docks at the Docking Bay at the end of the round.'},
   load:{name:'Load', text:'Choose which order cards to load onto the rocket (as many as fit).'},
   res_O:{name:'Load O', text:'Load every order card showing O onto the rocket (cards with two elements load whole).'},
   res_H:{name:'Load H', text:'Load every order card showing H onto the rocket (cards with two elements load whole).'},
@@ -288,7 +288,7 @@ function spaceWhy(s, sp, i, kind){
     if(near.some(n=>occupants(s,n).some(o=>o.player!==i))) return 'Petty Squabbles: another player is in a room next door.';
   }
   switch(sp){
-    case 'supply': if(s.rocket.pos!==3) return 'The rocket is not docked at the Supply Ship.'; break;
+    case 'supply': if(s.rocket.pos!==3) return 'The rocket is not docked at the Docking Bay.'; break;
     case 'airlock':
       if(kind==='robot') return 'The robot cannot use the Airlock.';
       if(occupants(s,'walk').length) return 'Someone is on a spacewalk this round.';
@@ -316,7 +316,7 @@ function spaceWhy(s, sp, i, kind){
     case 'robot': if(s.robot.holder!=null) return `${pname(s,s.robot.holder)} has the robot until the end of the phase.`; break;
     case 'launch':
       if(s.rocket.pos===2) return 'The rocket is already on the launch pad.';
-      if(s.rocket.pos===3) return 'The rocket is docked at the Supply Ship.';
+      if(s.rocket.pos===3) return 'The rocket is docked at the Docking Bay.';
       if(!rocketLoad(s) && !s.rocket.food) return 'The rocket is empty: load orders or food first.';
       break;
     case 'load':
@@ -628,10 +628,10 @@ function startUnload(s, i, auto){
   if(s.accrue.supply && !auto){ s.players[i].res.Al += s.accrue.supply; s.accrue.supply=0; }
   const order = []; for(let k=0;k<n;k++){ const j=(i+k)%n; if(tokensOwned(s,s.players[j])>0) order.push(j); }
   if(!order.length && rocketLoad(s)>0){ s.rocket.cargo = {}; log(s, 'Nobody is left to unload the rocket.'); }
-  if(order.length && rocketLoad(s)>0) s.queue.push({type:'supplyPick', player:order[0], order, idx:0, left:UNLOAD_PICK, why:'Supply Ship'});
+  if(order.length && rocketLoad(s)>0) s.queue.push({type:'supplyPick', player:order[0], order, idx:0, left:UNLOAD_PICK, why:'Docking Bay'});
   s.rocket.pos = s.upgrades.includes('efficiency') ? 2 : 1;
   if(s.rocket.waitingFood){ s.rocket.food += s.rocket.waitingFood; s.rocket.waitingFood = 0; }
-  log(s, auto ? 'The docked rocket unloads automatically.' : `${pname(s,i)} unloads the rocket at the Supply Ship.`, 'good');
+  log(s, auto ? 'The docked rocket unloads automatically.' : `${pname(s,i)} unloads the rocket at the Docking Bay.`, 'good');
 }
 
 // ---------- answering prompts ----------
@@ -758,9 +758,9 @@ function reset(s){
   const pos0 = s.rocket.pos;
   // rocket
   if(!s.flags.rocketStuck){
-    if(s.rocket.pos===2 && (rocketLoad(s)>0 || s.rocket.food)){ s.rocket.pos = 3; log(s, `The rocket docks at the Supply Ship with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.`, 'good'); }
+    if(s.rocket.pos===2 && (rocketLoad(s)>0 || s.rocket.food)){ s.rocket.pos = 3; log(s, `The rocket docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.`, 'good'); }
   } else log(s, 'Rocket malfunction: the rocket stays put.', 'bad');
-  cstep(s, {k:'rocket', g:'rocket', title:'Rocket', text: s.flags.rocketStuck ? 'Rocket malfunction: the rocket stays put.' : s.rocket.pos!==pos0 ? (s.rocket.pos===3 ? `The rocket launches and docks at the Supply Ship with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.` : 'The rocket moves.') : (s.rocket.pos===1 ? 'No orders to fly: the rocket waits at the VAB.' : s.rocket.pos===3 ? 'The rocket stays docked at the Supply Ship.' : 'The rocket waits on the launch pad.')});
+  cstep(s, {k:'rocket', g:'rocket', title:'Rocket', text: s.flags.rocketStuck ? 'Rocket malfunction: the rocket stays put.' : s.rocket.pos!==pos0 ? (s.rocket.pos===3 ? `The rocket launches and docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.` : 'The rocket moves.') : (s.rocket.pos===1 ? 'No orders to fly: the rocket waits at the VAB.' : s.rocket.pos===3 ? 'The rocket stays docked at the Docking Bay.' : 'The rocket waits on the launch pad.')});
   // robot becomes ready at end of the round it was taken
   if(s.robot.holder!=null) s.robot.ready = true;
   // tokens come back (airlock and brig stay)

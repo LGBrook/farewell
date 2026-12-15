@@ -128,7 +128,7 @@ const SP = {
  h2o:['H₂O Regulator','2 H + 1 O → +3 H₂O · fix H₂O events','life'], reactor:['Nuclear Reactor','Trade any 3 cubes → 1 cube','life'],
  lab:['Laboratory','+1 Research','sci'], library:['Library','Research + Publicity → Paper','sci'], camera:['Video Camera','Take all Publicity here','sci'],
  control:['Control Panel','Build an upgrade or play a card','ops'], airlock:['Airlock','Bring a partner, spacewalk next round','ext'],
- walk:['Space Walk','Fix solar arrays · +1 Research, Publicity, cube','ext'], supply:['Supply Ship','Unload the docked rocket','ops']
+ walk:['Space Walk','Fix solar arrays · +1 Research, Publicity, cube','ext'], supply:['Docking Bay','Unload the docked rocket','ops']
 };
 const UPG_AT = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'], supply:['rocket','efficiency','recycler'], reactor:['reactor'], lab:['lab'], kitchen:['plants'], airlock:['airlock'], cabin2:['staffing']};
 FW.UPG_AT = UPG_AT;
@@ -227,7 +227,7 @@ FW.rocketSmallSVG = () => rocketSmall();
 function pads(s){
   const lab = ['VAB (Ground Control)','Launch pad'];
   const p12 = [[60,872],[250,872]].map(([x,y],k)=>`<div class="pad" style="left:${x}px;top:${y}px"><div class="ring ${s.rocket.pos===k+1?'here':''}">${s.rocket.pos===k+1?rocketSmall():k+1}</div><span>${lab[k]}</span></div>`).join('');
-  // position 3: a rocket-shaped berth cut into the Supply Ship (iss7.py berth)
+  // position 3: a rocket-shaped berth cut into the Docking Bay (iss7.py berth)
   const docked = s.rocket.pos===3;
   const berth = `<div class="berth ${docked?'here':''}" style="left:566px;top:806px" title="Rocket berth: position 3, docked">${docked?rocketSmall():'<b>3</b><small>ROCKET<br>BERTH</small>'}</div><div class="berthlink" style="left:636px;top:856px"></div>`;
   return p12 + berth;

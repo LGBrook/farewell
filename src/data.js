@@ -29,7 +29,7 @@ FW.UPGRADES = [
  {id:'plants', name:'Plant Cultivation', cost:{R:2,C:2,H:2,O:2}, text:'Each round +1 Food, and 1 O collects on the Kitchen; whoever uses it takes them.'},
  {id:'patch', name:'Patch', cost:{R:2,Al:2,C:1}, text:'The builder keeps this card and may discard it on their turn to patch any hole for free.'},
  {id:'wind', name:'Solar Wind Harvester', cost:{R:2,Al:3,Au:1}, text:'Each round 1 H collects on the Spacewalk; spacewalkers split it evenly.'},
- {id:'recycler', name:'Aluminum Recycler', cost:{R:2,C:2,Al:1,Au:1}, text:'Each round 1 Al collects on the Supply Ship; whoever uses it takes them.'},
+ {id:'recycler', name:'Aluminum Recycler', cost:{R:2,C:2,Al:1,Au:1}, text:'Each round 1 Al collects on the Docking Bay; whoever uses it takes them.'},
  {id:'efficiency', name:'Improved Rocket Efficiency', cost:{R:2,H:2,C:1,Al:1,Au:1}, text:'After unloading, the rocket skips the VAB and goes straight back to the launch pad.', textC3:null},
  {id:'advert', name:'Advertising Campaign', cost:{R:1,Au:1,C:1,H:1,O:1}, text:'Each Publicity is worth twice as much when lobbying Congress.'}
 ];

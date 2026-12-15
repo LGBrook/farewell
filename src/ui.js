@@ -314,7 +314,7 @@ function gcPanel(s){
       ${loadTile}${launchTile}
       <div class="gcfoot2">Upgrade market and robot dock sit beside the board.<br>Rocket holds ${H.capacity(s)} cubes. Orders that do not fit wait for the next flight.<br>Launch is always its own space: the rocket never flies by itself.</div>
     </div></div></div>
-    <details class="rocketbox"><summary>Rocket cargo</summary><div class="rbin">${FW.rocketHTML(s)}<div><p>${['At the VAB','On the launch pad','Docked at the Supply Ship'][s.rocket.pos-1]}. ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.waitingFood?`, ${s.rocket.waitingFood} food waiting for the next flight`:''}.</p><p class="fine">Load at the VAB, then Launch: the rocket docks at the Supply Ship at the end of that round.</p></div></div></details>
+    <details class="rocketbox"><summary>Rocket cargo</summary><div class="rbin">${FW.rocketHTML(s)}<div><p>${['At the VAB','On the launch pad','Docked at the Docking Bay'][s.rocket.pos-1]}. ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.waitingFood?`, ${s.rocket.waitingFood} food waiting for the next flight`:''}.</p><p class="fine">Load at the VAB, then Launch: the rocket docks at the Docking Bay at the end of that round.</p></div></div></details>
   </div>`;
 }
 // zoom (+ / − / fit) for the station board and Ground Control, remembered in settings
@@ -863,7 +863,7 @@ function showHelp(){
   <ol class="help"><li>Each round everyone secretly submits an event card. A few are drawn at random and hit the station.</li>
   <li>Then you take turns placing your tokens on the board. Astronaut tokens use station spaces; your Ground Control token uses the Ground Control panel.</li>
   <li>Keep Food, Power, O₂ and H₂O out of the orange and red zones, or everyone loses health.</li>
-  <li>Get resources by sending cards through the Comm Link: the cubes on a card’s strip arrive on the rocket, which you unload at the Supply Ship.</li>
+  <li>Get resources by sending cards through the Comm Link: the cubes on a card’s strip arrive on the rocket, which you unload at the Docking Bay.</li>
   <li>Fix ongoing events at the regulators (O₂, H₂O) or on a spacewalk (Power). Fixes score repairs.</li>
   <li>Send Research and Publicity to Ground Control and Lobby Congress to reach each phase’s funding goal, or the mission ends.</li>
   <li>Score points with upgrades, repairs, papers and spacewalks, plus your secret role.</li></ol>
@@ -902,7 +902,7 @@ const TOUR = [
  {sel:'#dock', text:'Each round starts with events: everyone secretly submits one card from their hand, and a few are drawn at random. Some hurt the station; some help.'},
  {sel:'[data-space="o2"]', text:'Ongoing breakdowns stack next to the system they hit, like this O₂ Regulator. Pay the cubes shown on a card to fix it and score a repair.'},
  {sel:'#gc', text:'Ground Control. Each player has one Ground Control token per round: lobby Congress for funding, order food, take the robot or draw an order card. The rocket brings your orders.'},
- {sel:'[data-space="comm"]', text:'Cards are also resources. Send them through the Comm Link and the cubes on each card’s left strip ship on the rocket. Unload it at the Supply Ship.'},
+ {sel:'[data-space="comm"]', text:'Cards are also resources. Send them through the Comm Link and the cubes on each card’s left strip ship on the rocket. Unload it at the Docking Bay.'},
  {sel:'#upgrades', text:'Upgrades make the station stronger and score points. Build them at the Control Panel with Research and cubes.'},
  {sel:'#players', text:'Your crew. Each player has a secret role that changes how they score, so balance your own goals with keeping everyone alive.'},
  {sel:'#b-undo', text:'Made a mistake? Undo takes back the last move. That’s it: submit your first event card to begin!'}
