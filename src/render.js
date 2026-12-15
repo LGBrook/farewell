@@ -253,21 +253,23 @@ function hatch(s, n, x, y){
   const h = FW.HOLES[n];
   return `<div class="hatch open space" data-space="hole${n}" style="left:${x-36}px;top:${y-34}px"><span class="bk">BREACH ${n}</span><b>−${h.loss} O₂</b><span class="every">every round</span><span class="fx">Fix ${Object.entries(h.cost).map(([k,v])=>v+' '+k).join(' + ')}</span>${occ.length?'<div class="hocc">patched</div>':''}</div>`;
 }
-function boardLegend(){
+function boardLegend(s){
   const B = FW.BOARD7; if(!B) return '';
+  const alien = s && s.rules && !s.rules.C2;   // Brig symbol only with the Alien expansion
   return `<div class="b7legend"><div class="lg-p">${B.purposes.map(p=>`<span><i style="background:${p.color}"></i>${esc(p.text)}</span>`).join('')}</div>
-    <div class="lg-i">${B.legend.map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
+    <div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
 }
 FW.boardHTML = function(s){
   let tiles = '';
-  for(const [k,v] of Object.entries(LAYOUT)) tiles += tile(s, k, v[0], v[1], v[2], v[3]);
+  for(const [k,v] of Object.entries(LAYOUT)){ if(k==='capsule' && s.rules && s.rules.C2) continue;   // Crew Capsule + Brig only with the Alien expansion
+    tiles += tile(s, k, v[0], v[1], v[2], v[3]); }
   const brig = s.brig ? `<div class="brig" style="left:802px;top:120px">Brig: ${meeple(FW.COLORS.find(c=>c.id===s.players[s.brig.player].color).hex,18)} ${esc(s.players[s.brig.player].name)}</div>` : '';
   const dead = s.players.reduce((a,p)=>a+p.dead,0), home = s.players.reduce((a,p)=>a+p.sentHome,0);
   return `<div class="board" style="width:1400px;height:1000px">${BOARD_SVG}
     <div class="brand"><span>FAREWELL</span><small>Space station</small></div>
     ${tracks(s)}${tiles}${arrowDown(1060,468,88)}${pads(s)}
     ${[1,2,3,4].map(n=>hatch(s,n,HATCH[n][0],HATCH[n][1])).join('')}${brig}
-    ${boardLegend()}
+    ${boardLegend(s)}
     <div class="lost" style="left:1160px;top:905px"><div>Dead<b>${dead}</b></div><div>Sent home<b>${home}</b></div></div>
   </div>`;
 };

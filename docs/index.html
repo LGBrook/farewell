@@ -635,7 +635,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .gcstage .loadtile>.gin,.gcstage .gcs[data-space="load"]>.gin{max-width:400px}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 23:56 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 23:58 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -1844,21 +1844,23 @@ function hatch(s, n, x, y){
   const h = FW.HOLES[n];
   return `<div class="hatch open space" data-space="hole${n}" style="left:${x-36}px;top:${y-34}px"><span class="bk">BREACH ${n}</span><b>−${h.loss} O₂</b><span class="every">every round</span><span class="fx">Fix ${Object.entries(h.cost).map(([k,v])=>v+' '+k).join(' + ')}</span>${occ.length?'<div class="hocc">patched</div>':''}</div>`;
 }
-function boardLegend(){
+function boardLegend(s){
   const B = FW.BOARD7; if(!B) return '';
+  const alien = s && s.rules && !s.rules.C2;   // Brig symbol only with the Alien expansion
   return `<div class="b7legend"><div class="lg-p">${B.purposes.map(p=>`<span><i style="background:${p.color}"></i>${esc(p.text)}</span>`).join('')}</div>
-    <div class="lg-i">${B.legend.map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
+    <div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
 }
 FW.boardHTML = function(s){
   let tiles = '';
-  for(const [k,v] of Object.entries(LAYOUT)) tiles += tile(s, k, v[0], v[1], v[2], v[3]);
+  for(const [k,v] of Object.entries(LAYOUT)){ if(k==='capsule' && s.rules && s.rules.C2) continue;   // Crew Capsule + Brig only with the Alien expansion
+    tiles += tile(s, k, v[0], v[1], v[2], v[3]); }
   const brig = s.brig ? `<div class="brig" style="left:802px;top:120px">Brig: ${meeple(FW.COLORS.find(c=>c.id===s.players[s.brig.player].color).hex,18)} ${esc(s.players[s.brig.player].name)}</div>` : '';
   const dead = s.players.reduce((a,p)=>a+p.dead,0), home = s.players.reduce((a,p)=>a+p.sentHome,0);
   return `<div class="board" style="width:1400px;height:1000px">${BOARD_SVG}
     <div class="brand"><span>FAREWELL</span><small>Space station</small></div>
     ${tracks(s)}${tiles}${arrowDown(1060,468,88)}${pads(s)}
     ${[1,2,3,4].map(n=>hatch(s,n,HATCH[n][0],HATCH[n][1])).join('')}${brig}
-    ${boardLegend()}
+    ${boardLegend(s)}
     <div class="lost" style="left:1160px;top:905px"><div>Dead<b>${dead}</b></div><div>Sent home<b>${home}</b></div></div>
   </div>`;
 };
@@ -2914,7 +2916,7 @@ function showRules(){
   const s = app.s;
   modal(`<h2>Rules in this game</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, Brig token sent home, hands to 3.</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3.</li></ol>`, {cls:'wide'});
 }
 function showHelp(){
   modal(`<h2>How to play (quick)</h2>
