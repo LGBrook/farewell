@@ -56,20 +56,18 @@ def build_board7():
     tracks = {k: icons.tsym(t, 24) for k, t in (('food', 'Food'), ('power', 'Power'), ('o2', 'O₂'), ('h2o', 'H₂O'))}
     legend = [{'icon': icons.icon(i, 16, '#FFFFFF'), 'text': t} for i, t in icons.LEGEND]
     purposes = [{'color': v[0], 'text': v[2]} for v in icons.PURPOSE.values()]
-    # Docking Bay: rocket-nose cutout on the tile's left edge; the rocket lies on its side with its nose in the notch (design iss7.py)
-    DW, DH, DHALF = 210, 124, 28
-    L = DHALF * icons.NOSE_RATIO; sc = DHALF / 84
-    def rocket_g(st, nose, body, fin, flame):
-        return (f'<path d="M130 8 C 196 60, 214 130, 214 180 L46 180 C 46 130, 64 60, 130 8 Z" {st} fill="{nose}"/>'
-                f'<rect x="46" y="180" width="168" height="300" {st} fill="{body}"/>'
-                f'<path d="M46 400 L6 500 L6 530 L46 490 Z" {st} fill="{fin}"/><path d="M214 400 L254 500 L254 530 L214 490 Z" {st} fill="{fin}"/>'
-                f'<path d="M90 480 L170 480 L156 512 L104 512 Z" {st} fill="{flame}"/>')
-    dash = 'stroke="#6B97F7" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"'
-    solid = 'stroke="#0A1426" stroke-width="1.5" vector-effect="non-scaling-stroke"'
-    data_dock = {'w': DW, 'h': DH, 'd': icons.dock_outline(DW, DH, 12, DHALF), 'padL': int(L) + 8, 'L': L, 'scale': sc, 'tail': L - (512 - 8) * sc,
-                 'empty': rocket_g(dash, 'rgba(107,151,247,0.10)', 'rgba(107,151,247,0.10)', 'rgba(107,151,247,0.10)', 'rgba(107,151,247,0.10)'),
-                 'full': rocket_g(solid, '#F4F1EA', '#E9E4D8', '#F08A3C', '#FFB45C')}
-    data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock}
+    # Docking Bay: nose cutout sized for the real rocket piece (design iss7.py dock_tile); rocket spots share its outline
+    R = icons.ROCKET; K = icons.BOARD_PX_MM
+    DW, DH, DHALF = 200, 124, R['half'] * K
+    L = DHALF * icons.NOSE_RATIO
+    data_dock = {'w': DW, 'h': DH, 'd': icons.dock_outline(DW, DH, 12, DHALF), 'padL': int(L) + 8, 'L': L,
+                 'slot': icons.rocket_slot_svg(K, '3', sub='DOCKED', rot=90)}
+    # The movable rocket (icons.ROCKET, mm; K px per mm): outline nose up, 4x5 cargo slots, food well
+    rk = {'k': K, 'W': R['width'] * K, 'H': R['height'] * K, 'd': icons.rocket_d(K, R['width'] * K / 2, 0),
+          'half': R['half'] * K, 'slot': R['slot'] * K, 'cube': R['cube'] * K, 'cols': R['cols'], 'rows': R['rows'],
+          'cargoTop': R['cargo_top'] * K, 'foodTop': (R['cargo_top'] + R['cargo_h'] + R['margin']) * K, 'food': R['food'] * K,
+          'slot1': icons.rocket_slot_svg(K, '1', sub='LOAD HERE'), 'slot2': icons.rocket_slot_svg(K, '2', sub='LAUNCH PAD')}
+    data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk}
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD7 = ' + json.dumps(data, ensure_ascii=False) + ';'
 
 def build_gc7():

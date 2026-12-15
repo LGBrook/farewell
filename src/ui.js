@@ -271,7 +271,7 @@ function scoreTracks(p){
     return `<div class="srow" title="${nm}: ${p[key]||0} (${pts[v]<0?'−1':'+'+pts[v]} point${Math.abs(pts[v])===1?'':'s'})"><span class="sn">${nm}</span><span class="scells">${pts.map((pt,k)=>`<i class="${k===v?'on':''}" style="--b:${PTC[pt]}">${k===pts.length-1?k+'+':k}</i>`).join('')}</span><b class="spts">${pts[v]<0?'−1':'+'+pts[v]}</b></div>`; }).join('')}</div>`;
 }
 function gcPanel(s){
-  // Ground Control console chosen in design (GCConsole2): a 1400x660 flight control room seen from above, scaled like the board.
+  // Ground Control console chosen in design (GCConsole2): a 1400x800 flight control room seen from above, scaled like the board.
   const G = FW.GC7 || {spaces:{}, icons:{}, cubes:{}}; const spaces = H.gcSpaces(s);
   const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(colorHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
   const closed = sp => s.flags.closed && s.flags.closed[sp];
@@ -293,28 +293,30 @@ function gcPanel(s){
   // Load: default = one tile with a spot per element (rulebook loading); option C3 = a single Load space (choose orders)
   const lt = G.spaces.load || {color:'#F08A3C', icon:''};
   const loadTile = s.rules.C3
-    ? `<button class="gcs g7 space ${closed('load')?'closed':''}" data-space="load" style="left:50px;top:500px;width:520px;height:150px"><span class="band" style="background:${lt.color}"></span><span class="gin"><span class="thead"><span class="ticon" style="background:${lt.color}">${lt.icon}</span><b>Load</b><small class="lsub">Option: choose which face-up orders go on the rocket</small></span><span class="formula">${lt.formula||''}</span><span class="spot" style="border-color:${lt.color}">${occ('load')}</span></span></button>`
-    : `<div class="gcs g7 loadtile" style="left:50px;top:500px;width:520px;height:150px"><span class="band" style="background:${lt.color}"></span><span class="gin"><span class="thead"><span class="ticon" style="background:${lt.color}">${G.icons.crate||lt.icon}</span><b>Load</b><small class="lsub">put cubes on the rocket at the VAB</small></span>
+    ? `<button class="gcs g7 space ${closed('load')?'closed':''}" data-space="load" style="left:50px;top:500px;width:560px;height:260px"><span class="band" style="background:${lt.color}"></span><span class="gin"><span class="thead"><span class="ticon" style="background:${lt.color}">${lt.icon}</span><b>Load</b><small class="lsub">Option: choose which face-up orders go on the rocket</small></span><span class="formula">${lt.formula||''}</span><span class="spot" style="border-color:${lt.color}">${occ('load')}</span></span></button>`
+    : `<div class="gcs g7 loadtile" style="left:50px;top:500px;width:560px;height:260px"><span class="band" style="background:${lt.color}"></span><span class="gin"><span class="thead"><span class="ticon" style="background:${lt.color}">${G.icons.crate||lt.icon}</span><b>Load</b><small class="lsub">rocket waits here (spot 1)</small></span>
         <span class="lspots">${['O','H','C','Al','Au'].map(k=>`<button class="lspot space ${closed('res_'+k)?'closed':''}" data-space="res_${k}" title="Load ${k}: every face-up order showing ${k}" style="--cc:${k==='C'?'#8A8F99':FW.RES_INFO[k].front}">${H.occupants(s,'res_'+k).length?occ('res_'+k):(G.cubes20||G.cubes)[k]||''}<small>${k}</small></button>`).join('')}<small class="lnote">Take a color: every face-up order showing it becomes cubes on the rocket (two-color cards load whole).</small></span></span></div>`;
-  const launchTile = G.spaces.launch ? tile('launch', 0).replace('style="left:50px', 'style="left:586px;top:500px;height:150px') : '';
+  const launchTile = G.spaces.launch ? tile('launch', 0).replace('style="left:50px', 'style="left:626px;top:500px;width:330px;height:260px').replace('class="gcs g7 space', 'class="gcs g7 launch7 space') : '';
+  // rocket spots 1 (Load) and 2 (Launch pad): the movable rocket sits in whichever one it is at
+  const RK = (FW.BOARD7||{}).rocket;
+  const spot = n => !RK ? '' : `<div class="rspot gcr" data-rocket-spot="${n}" style="left:${n===1? 50+560-22-RK.W : 626+330-22-RK.W}px;top:${(500+(260-RK.H)/2+2).toFixed(0)}px">${s.rocket.pos===n ? FW.rocketPiece(s) : RK['slot'+n]}</div>`;
+  const tower = !RK ? '' : `<svg class="ltower" width="40" height="${RK.H.toFixed(0)}" aria-hidden="true" style="left:${626+330-22-RK.W-44}px;top:${(500+(260-RK.H)/2+2).toFixed(0)}px"><g opacity="0.72"><rect x="14" y="10" width="12" height="${(RK.H-10).toFixed(0)}" fill="#555B66"/>${Array.from({length:Math.floor((RK.H-30)/18)},(_,k)=>14+k*18).map(yy=>`<path d="M14 ${yy} L26 ${yy+16} M26 ${yy} L14 ${yy+16}" stroke="#3C4149" stroke-width="2"/>`).join('')}<rect x="26" y="40" width="14" height="4" fill="#737985"/><rect x="26" y="${(RK.H*0.55).toFixed(0)}" width="14" height="4" fill="#737985"/></g></svg><div class="lbase" style="left:${626+330-12-RK.W-20}px;top:${500+260-18}px;width:${RK.W+20}px"></div>`;
   return `<div class="gc7">${zoomCtl('gc')}
     <div id="gcwrap"><div id="gcsizer"><div class="gcstage">
       ${G.floor||''}
       <div class="gchdr"><h3>GROUND CONTROL</h3><small>Flight control room, seen from above · each player has 1 Ground Control token per round</small></div>
       <div class="screen2" style="left:50px;top:118px;width:240px;transform:rotate(-5deg)"><span class="slabel">LOBBY</span>
         <div class="lob"><span class="ltray">${G.icons.flask16||''}<b>${s.gcSupply.R}</b>${G.icons.star16||''}<b>${s.gcSupply.P}</b></span><small>Lobby tray: Research and Publicity from the Comm Link wait here.</small></div></div>
-      <div class="screen2 mainscr" style="left:306px;top:104px;width:788px"><span class="slabel">MAIN SCREEN</span>
+      <div class="screen2 mainscr" style="left:306px;top:104px;width:1044px"><span class="slabel">MAIN SCREEN</span>
         <div class="fhead2">${G.icons.coin||''}<span>FUNDING ($100M) · PHASES AND ROUNDS</span><b>Crew has ${FW.money(s.funding)}</b></div>
         <div class="fund2">${cells}</div><div class="phs2">${ph}</div></div>
-      <div class="screen2" style="left:1110px;top:118px;width:240px;transform:rotate(5deg)"><span class="slabel">ROCKET</span>
-        <div class="rk">${G.rocket||''}<b>Rocket · ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.food?` · ${s.rocket.food} food`:''}</b></div><div class="lights">${lights}</div></div>
       ${main.map(tile).join('')}
       <button class="gcs tray7" id="b-orders"><span class="thead">${G.icons.inbox||''}<b>Orders</b></span>
         <span class="orow"><span class="oslot">${s.orders.length?`<b>${s.orders.length}</b>`:''}ORDERS</span><small>${s.orders.length} card${s.orders.length===1?'':'s'} from the Comm Link, laid face up so everyone sees what is ordered. Tap to look.</small></span></button>
-      ${loadTile}${launchTile}
-      <div class="gcfoot2">Upgrade market and robot dock sit beside the board.<br>Rocket holds ${H.capacity(s)} cubes. Orders that do not fit wait for the next flight.<br>Launch is always its own space: the rocket never flies by itself.</div>
+      ${loadTile}${launchTile}${tower}${spot(1)}${spot(2)}
+      <div class="gcfoot2">Upgrade market and robot dock sit beside the board.<br>The rocket holds ${H.capacity(s)} cubes (${H.rocketLoad(s)} loaded${s.rocket.food?`, ${s.rocket.food} food`:''}). Orders that do not fit wait for the next flight.<br>Launch is always its own space: the rocket never flies by itself. After unloading at the Docking Bay it comes back to Load (1).</div>
     </div></div></div>
-    <details class="rocketbox"><summary>Rocket cargo</summary><div class="rbin">${FW.rocketHTML(s)}<div><p>${['At the VAB','On the launch pad','Docked at the Docking Bay'][s.rocket.pos-1]}. ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.waitingFood?`, ${s.rocket.waitingFood} food waiting for the next flight`:''}.</p><p class="fine">Load at the VAB, then Launch: the rocket docks at the Docking Bay at the end of that round.</p></div></div></details>
+    <details class="rocketbox"><summary>Rocket cargo</summary><div class="rbin">${FW.rocketHTML(s)}<div><p>${['At Load (Ground Control)','On the launch pad','Docked at the Docking Bay'][s.rocket.pos-1]}. ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.waitingFood?`, ${s.rocket.waitingFood} food waiting for the next flight`:''}.</p><p class="fine">Load at Ground Control, then Launch: the rocket docks at the Docking Bay at the end of that round.</p></div></div></details>
   </div>`;
 }
 // zoom (+ / − / fit) for the station board and Ground Control, remembered in settings
@@ -330,7 +332,7 @@ function wireZoom(){
 function fitGC(){
   const wrap = $('#gcwrap'), sc = $('#gcwrap .gcstage'); if(!wrap||!sc) return;
   const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/1400, w<700 ? 0.5 : 0)) * zoomOf('gc');
-  sc.style.transform = `scale(${k})`; wrap.style.height = (680*k)+'px'; wrap.classList.toggle('pan', 1400*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (1400*k)+'px';
+  sc.style.transform = `scale(${k})`; wrap.style.height = (800*k)+'px'; wrap.classList.toggle('pan', 1400*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (1400*k)+'px';
 }
 window.addEventListener('resize', ()=>{ if(app.s) fitGC(); });
 

@@ -136,10 +136,10 @@ function minis(s, key){
   const list = UPG_AT[key]; if(!list) return '';
   return `<div class="minis">${list.map(u=>{ const built = s.upgrades.includes(u); const U = H().upg(u); return `<span class="mini7 ${built?'built':''}" data-upgrade="${u}" title="${esc(U?U.name:u)}${built?' (built)':''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${built?'#1B1500':'#C9BCF5'}" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>`; }).join('')}</div>`;
 }
-const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[585,800,210],
+const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[600,835,200],
   library:[475,232], camera:[475,352], med:[815,232], comm:[815,352], airlock:[985,352], walk:[985,560,220,'solar'],
   o2:[405,560,220,'o2'], h2o:[405,690,220,'h2o'], kitchen:[815,560], rec:[815,680], reactor:[815,800] };
-const HATCH = {1:[600,220], 2:[940,220], 3:[940,690], 4:[770,788]};
+const HATCH = {1:[600,220], 2:[940,220], 3:[940,690], 4:[770,782]};
 FW.LAYOUT = LAYOUT;
 
 function stars(){ let o=''; for(let i=1;i<70;i++) o+=`<circle cx="${(i*137)%1400}" cy="${(i*311)%1000}" r="${0.8+(i%3)*0.4}" fill="#6F86AD"/>`; return o; }
@@ -149,7 +149,7 @@ const BOARD_SVG = `<svg class="bg" width="1400" height="1000" viewBox="0 0 1400 
 ${arr(205,300,70,195)}${arr(290,300,70,195)}${arr(205,541,70,195)}${arr(290,541,70,195)}${arr(1230,300,70,195)}${arr(1315,300,70,195)}${arr(1230,541,70,195)}${arr(1315,541,70,195)}
 <rect x="460" y="262" width="520" height="36" rx="18" fill="#26385A"/><rect x="400" y="607" width="580" height="36" rx="18" fill="#26385A"/>
 <rect x="698" y="104" width="44" height="790" rx="22" fill="#26385A"/><rect x="190" y="509" width="1200" height="18" rx="4" fill="#3A4A66"/>
-<path d="M156 904 L274 904" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/><path d="M342 904 C 390 930, 430 900, 470 868" fill="none" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 7"/></svg>`;
+</svg>`;
 
 function slotHTML(s, sp, kindColor){
   if(sp==='rec'){
@@ -227,16 +227,24 @@ function timeline(s){
 }
 function rocketSmall(){ return `<svg width="26" height="49" viewBox="0 0 26 50" aria-label="Rocket"><path d="M13 1 Q22 10 22 22 L22 38 L4 38 L4 22 Q4 10 13 1 Z" fill="#F4F1EA"/><path d="M4 30 L0 44 L4 40 Z M22 30 L26 44 L22 40 Z" fill="#F08A3C"/><rect x="8" y="17" width="10" height="12" rx="2" fill="#1E2A44"/><path d="M9 38 L13 49 L17 38 Z" fill="#FFB45C"/></svg>`; }
 FW.rocketSmallSVG = () => rocketSmall();
+// The movable rocket piece (design icons.ROCKET, real size at 2 px/mm): nose up, 4x5 cargo slots, food well.
+function rocketPiece(s, cls=''){
+  const R = (FW.BOARD7||{}).rocket; if(!R) return '';
+  const cubes = []; FW.RES.forEach(r=>{ for(let k=0;k<(s.rocket.cargo[r]||0);k++) cubes.push(r); });
+  const gw = R.cols*R.slot, x0 = R.W/2 - gw/2;
+  let slots = '';
+  for(let i=0;i<R.cols*R.rows;i++){ const cx = x0 + (i%R.cols)*R.slot, cy = R.cargoTop + Math.floor(i/R.cols)*R.slot;
+    slots += `<span class="rslot" style="left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px;width:${R.slot.toFixed(1)}px;height:${R.slot.toFixed(1)}px">${cubes[i]?cube(cubes[i], Math.round(R.cube)):''}</span>`; }
+  const food = s.rocket.food ? `<span class="rfood" style="left:${(R.W/2-R.half*0.7).toFixed(1)}px;top:${R.foodTop.toFixed(1)}px;width:${(R.half*1.4).toFixed(1)}px;height:${R.food.toFixed(1)}px">FOOD ×${s.rocket.food}</span>` : '';
+  return `<div class="rpiece ${cls}" style="width:${R.W}px;height:${R.H}px" title="Rocket: ${H().rocketLoad(s)}/${H().capacity(s)} cubes${s.rocket.food?`, ${s.rocket.food} food`:''}"><svg width="${R.W}" height="${R.H}" aria-hidden="true" style="position:absolute;left:0;top:0;overflow:visible"><path d="${R.d}" fill="#F4F1EA" stroke="#0A1426" stroke-width="2" stroke-linejoin="round"/></svg>${slots}${food}</div>`;
+}
+FW.rocketPiece = rocketPiece;
 function pads(s){
-  const lab = ['VAB (Ground Control)','Launch pad'];
-  const p12 = [[60,872],[250,872]].map(([x,y],k)=>`<div class="pad" style="left:${x}px;top:${y}px"><div class="ring ${s.rocket.pos===k+1?'here':''}">${s.rocket.pos===k+1?rocketSmall():k+1}</div><span>${lab[k]}</span></div>`).join('');
-  // position 3: the rocket lies on its side, nose fitted into the Docking Bay's cutout (design iss7.py docked_rocket)
-  const D = (FW.BOARD7||{}).dock; const docked = s.rocket.pos===3;
-  let berth = '';
-  if(D){ const [x,y] = LAYOUT.supply, tx = x + D.L, ty = y + D.h/2, tail = x + D.tail;
-    berth = `<svg class="dockrocket ${docked?'here':''}" width="1400" height="1000" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(90) scale(${D.scale.toFixed(4)}) translate(-130 -8)">${docked?D.full:D.empty}</g></svg>`
-      + (docked ? '' : `<div class="docklabel" style="left:${Math.round(tail+14)}px;top:${Math.round(ty-20)}px;width:${Math.round(D.L-D.tail-18)}px" title="Rocket spot 3: docked"><b>3</b><small>DOCKED<br>ROCKET</small></div>`); }
-  return p12 + berth;
+  // Spot 3 on the station: the rocket lies on its side, nose in the Docking Bay cutout. Spots 1 and 2 are on Ground Control.
+  const D = (FW.BOARD7||{}).dock, R = (FW.BOARD7||{}).rocket; if(!D || !R) return '';
+  const [x,y] = LAYOUT.supply, tx = x + D.L, ty = y + D.h/2;
+  if(s.rocket.pos===3) return `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s)}</div>`;
+  return `<div class="rspot" data-rocket-spot="3" style="left:${(tx-R.H).toFixed(1)}px;top:${(ty-R.W/2).toFixed(1)}px">${D.slot}</div>`;
 }
 function arrowDown(x,y,h,c='#7B61C9'){ return `<svg class="aarrow" width="24" height="${h}" style="position:absolute;left:${x-12}px;top:${y}px" aria-hidden="true"><line x1="12" y1="0" x2="12" y2="${h-10}" stroke="${c}" stroke-width="3" stroke-dasharray="6 4"/><path d="M4 ${h-12} L12 ${h} L20 ${h-12} Z" fill="${c}"/></svg>`; }
 function hatch(s, n, x, y){
