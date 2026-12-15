@@ -394,7 +394,7 @@ window.addEventListener('resize', ()=>{ if(app.s) padForDock(); });
 // tokens this player has used this round (for the dimmed meeples in the dock)
 function usedTokens(s, i){
   const u = {astro:0, gc:0, robot:0}; const now = `${s.phase}.${s.round}`;
-  Object.entries(s.board).forEach(([sp, occ])=>(occ||[]).forEach(o=>{ if(o.player!==i) return; if(o.kind==='robot') u.robot++; else if(o.kind==='gc') u.gc++; else if(o.kind==='astro' && sp!=='walk') u.astro++; }));
+  Object.entries(s.board).forEach(([sp, occ])=>(occ||[]).forEach(o=>{ if(o.player!==i || sp==='airlock') return; if(o.kind==='robot') u.robot++; else if(o.kind==='gc') u.gc++; else if(o.kind==='astro' && sp!=='walk' && sp!=='airlock') u.astro++; }));  // airlock tokens are counted from s.airlock below
   s.airlock.forEach(a=>{ if(a.player===i && a.since===now) a.kind==='robot' ? u.robot++ : u.astro++; });
   return u;
 }

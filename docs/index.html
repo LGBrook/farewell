@@ -620,7 +620,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .tile.dock.avail + .dockedge path{stroke:var(--gold);stroke-width:4;filter:drop-shadow(0 0 8px rgba(255,214,107,.8))}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 22:20 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-15 22:24 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2421,7 +2421,7 @@ window.addEventListener('resize', ()=>{ if(app.s) padForDock(); });
 // tokens this player has used this round (for the dimmed meeples in the dock)
 function usedTokens(s, i){
   const u = {astro:0, gc:0, robot:0}; const now = `${s.phase}.${s.round}`;
-  Object.entries(s.board).forEach(([sp, occ])=>(occ||[]).forEach(o=>{ if(o.player!==i) return; if(o.kind==='robot') u.robot++; else if(o.kind==='gc') u.gc++; else if(o.kind==='astro' && sp!=='walk') u.astro++; }));
+  Object.entries(s.board).forEach(([sp, occ])=>(occ||[]).forEach(o=>{ if(o.player!==i || sp==='airlock') return; if(o.kind==='robot') u.robot++; else if(o.kind==='gc') u.gc++; else if(o.kind==='astro' && sp!=='walk' && sp!=='airlock') u.astro++; }));  // airlock tokens are counted from s.airlock below
   s.airlock.forEach(a=>{ if(a.player===i && a.since===now) a.kind==='robot' ? u.robot++ : u.astro++; });
   return u;
 }
