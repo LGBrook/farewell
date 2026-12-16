@@ -231,12 +231,12 @@ FW.rocketSmallSVG = () => rocketSmall();
 function rocketPiece(s, cls=''){
   const R = (FW.BOARD7||{}).rocket; if(!R) return '';
   const cubes = []; FW.RES.forEach(r=>{ for(let k=0;k<(s.rocket.cargo[r]||0);k++) cubes.push(r); });
-  const gw = R.cols*R.slot, x0 = R.W/2 - gw/2;
+  const x0 = R.W/2 - 2*R.slot;
   let slots = '';
-  for(let i=0;i<R.cols*R.rows;i++){ const cx = x0 + (i%R.cols)*R.slot, cy = R.cargoTop + Math.floor(i/R.cols)*R.slot;
-    slots += `<span class="rslot" style="left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px;width:${R.slot.toFixed(1)}px;height:${R.slot.toFixed(1)}px">${cubes[i]?cube(cubes[i], Math.round(R.cube)):''}</span>`; }
-  const food = s.rocket.food ? `<span class="rfood" style="left:${(R.W/2-R.half*0.7).toFixed(1)}px;top:${R.foodTop.toFixed(1)}px;width:${(R.half*1.4).toFixed(1)}px;height:${R.food.toFixed(1)}px">FOOD ×${s.rocket.food}</span>` : '';
-  return `<div class="rpiece ${cls}" style="width:${R.W}px;height:${R.H}px" title="Rocket: ${H().rocketLoad(s)}/${H().capacity(s)} cubes${s.rocket.food?`, ${s.rocket.food} food`:''}"><svg width="${R.W}" height="${R.H}" aria-hidden="true" style="position:absolute;left:0;top:0;overflow:visible"><path d="${R.d}" fill="#F4F1EA" stroke="#0A1426" stroke-width="2" stroke-linejoin="round"/></svg>${slots}${food}</div>`;
+  for(let i=0;i<R.cols*R.rows && i<cubes.length;i++){ const cx = x0 + (i%R.cols)*R.slot, cy = R.cargoTop + Math.floor(i/R.cols)*R.slot;
+    slots += `<span class="rslot" style="left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px;width:${R.slot.toFixed(1)}px;height:${R.slot.toFixed(1)}px">${cube(cubes[i], Math.round(R.cube+2))}</span>`; }
+  const food = s.rocket.food ? `<span class="rfood" style="left:${(x0+4*R.slot-22).toFixed(1)}px;top:${(R.foodTop+R.food/2-8).toFixed(1)}px">×${s.rocket.food}</span>` : '';
+  return `<div class="rpiece ${cls}" style="width:${R.W}px;height:${R.H}px" title="Rocket: ${H().rocketLoad(s)}/${H().capacity(s)} cubes${s.rocket.food?`, ${s.rocket.food} food`:''}">${R.art||''}${slots}${food}</div>`;
 }
 FW.rocketPiece = rocketPiece;
 function pads(s){

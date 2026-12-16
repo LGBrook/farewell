@@ -618,9 +618,10 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .rspot{position:absolute;pointer-events:none;z-index:3}
 .rspot.docked{transform-origin:50% 50%}
 .rpiece{position:relative;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
-.rpiece .rslot{position:absolute;box-sizing:border-box;border:1px solid rgba(10,20,38,.25);border-radius:3px;background:rgba(10,20,38,.06);display:flex;align-items:center;justify-content:center}
+.rpiece>svg{position:absolute;left:0;top:0}
+.rpiece .rslot{position:absolute;display:flex;align-items:center;justify-content:center}
 .rpiece .rslot svg{display:block}
-.rpiece .rfood{position:absolute;box-sizing:border-box;border-radius:4px;background:#F08A3C;color:#2A1400;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:.04em}
+.rpiece .rfood{position:absolute;height:16px;min-width:18px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:#C8611F;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .rspot.docked .rpiece .rfood{writing-mode:horizontal-tb}
 .gcstage .ltower{position:absolute;pointer-events:none}
 .gcstage .lbase{position:absolute;height:8px;border-radius:3px;background:#3C4149;pointer-events:none}
