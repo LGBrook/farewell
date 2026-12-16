@@ -60,7 +60,7 @@ FW.COLORS = [
  {id:'red', name:'Red', hex:'#E5484D', animal:'Eagle', crew:'Sam Talbot'},
  {id:'blue', name:'Blue', hex:'#3E7BFA', animal:'Bear', crew:'Misha Topotygin'},
  {id:'orange', name:'Orange', hex:'#F08A3C', animal:'Beaver', crew:'Timber Mapleton'},
- {id:'purple', name:'Purple', hex:'#9B6BF2', animal:'Macaque', crew:'Sakura Sarutobi'},
+ {id:'purple', name:'Purple', hex:'#9B6BF2', animal:'Monkey', crew:'Sakura Sarutobi'},
  {id:'pink', name:'Pink', hex:'#E86FB0', animal:'Red Squirrel', crew:'Noisette Rouge'},
  {id:'green', name:'Green', hex:'#34B27B', animal:'Wolf', crew:'Romolo Lupino'}
 ];

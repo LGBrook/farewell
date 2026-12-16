@@ -354,7 +354,7 @@ ol.help li{margin:6px 0;line-height:1.4}
 .th svg{display:block}
 .tcolumn{width:34px}
 .th{height:32px}
-.b7legend{position:absolute;left:24px;top:850px;width:400px;display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--mute)}
+.b7legend{position:absolute;left:24px;top:625px;width:300px;display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--mute)}
 .b7legend span{display:flex;align-items:center;gap:6px}
 .b7legend i{width:12px;height:12px;border-radius:50%;flex:none}
 .lg-p,.lg-i{display:flex;flex-wrap:wrap;gap:4px 12px;background:rgba(19,33,59,.85);border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -527,7 +527,7 @@ ol.help li{margin:6px 0;line-height:1.4}
 .tile.expoff .exptag{background:#2B3F63;color:#FFD66B}
 
 /* ===== online build (Dec 15): meeples, GC load/launch, dock tokens, reasons, zoom, minimize, wallets ===== */
-.gcstage{height:800px}
+.gcstage{height:820px}
 .meeple{display:inline-block;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
 .gctok{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2B3F63,#0B1220);border:2px solid var(--pc);box-sizing:border-box}
 .gcs.g7 .spot .gctok,.lspot .gctok{border-width:1.5px}
@@ -626,3 +626,9 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .gcstage .lbase{position:absolute;height:8px;border-radius:3px;background:#3C4149;pointer-events:none}
 .gcstage .gcs.launch7 .gin{max-width:120px}
 .gcstage .loadtile>.gin,.gcstage .gcs[data-space="load"]>.gin{max-width:400px}
+.flylabel{position:absolute;font-size:10px;font-weight:700;letter-spacing:.08em;color:#6B97F7;pointer-events:none}
+.gcstage .ledge,.gcstage .lpaths{position:absolute;pointer-events:none;overflow:visible}
+.gcstage .lpaths{left:0;top:0}
+.gcstage .upg7 .orow{display:flex;gap:6px;flex-wrap:wrap}
+.gcstage .upg7 .uslot{width:52px;height:40px;border:1.5px dashed #5B6B86;border-radius:5px;font-size:7.5px;line-height:1.1;color:#B8C6DE;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;box-sizing:border-box;overflow:hidden}
+.gcstage .upg7 small{font-size:9.5px;color:#8FA1BF}

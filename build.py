@@ -58,16 +58,20 @@ def build_board7():
     purposes = [{'color': v[0], 'text': v[2]} for v in icons.PURPOSE.values()]
     # Docking Bay: nose cutout sized for the real rocket piece (design iss7.py dock_tile); rocket spots share its outline
     R = icons.ROCKET; K = icons.BOARD_PX_MM
-    DW, DH, DHALF = 200, 124, R['half'] * K
+    DW, DH, DHALF = 225, 124, R['half'] * K
     L = DHALF * icons.NOSE_RATIO
     data_dock = {'w': DW, 'h': DH, 'd': icons.dock_outline(DW, DH, 12, DHALF), 'padL': int(L) + 8, 'L': L,
                  'slot': icons.rocket_slot_svg(K, '3', sub='DOCKED', rot=90)}
     # The movable rocket (icons.ROCKET, mm; K px per mm): outline nose up, 4x5 cargo slots, food well
-    rk = {'k': K, 'W': R['width'] * K, 'H': R['height'] * K, 'd': icons.rocket_d(K, R['width'] * K / 2, 0),
-          'half': R['half'] * K, 'slot': R['slot'] * K, 'cube': R['cube'] * K, 'cols': R['cols'], 'rows': R['rows'],
-          'cargoTop': R['cargo_top'] * K, 'foodTop': (R['cargo_top'] + R['cargo_h'] + R['margin']) * K, 'food': R['food'] * K,
-          'slot1': icons.rocket_slot_svg(K, '1', sub='LOAD HERE'), 'slot2': icons.rocket_slot_svg(K, '2', sub='LAUNCH PAD')}
-    data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk}
+    W_, H_ = R['width'] * K, R['height'] * K
+    rk = {'k': K, 'W': W_, 'H': H_, 'd': icons.rocket_d(K, W_ / 2, 0), 'half': R['half'] * K, 'nose': R['nose'] * K,
+          'slot': R['slot'] * K, 'cube': R['cube'] * K, 'cols': R['cols'], 'rows': R['rows'],
+          'cargoTop': R['cargo_top'] * K, 'foodTop': R['food_top'] * K, 'food': R['food_h'] * K,
+          'slot1': icons.rocket_slot_svg(K, '1', sub='LOAD'), 'slot2': icons.rocket_slot_svg(K, '2', sub='LAUNCH PAD'),
+          # Ground Control load tile with the nose cutout in its bottom edge (design gc.py rocket lane)
+          'load': {'x': 380, 'y': 490, 'w': 480, 'h': 150, 'at': 400, 'd': icons.notch_outline(480, 150, R['half'] * K, 'bottom', 400)}}
+    up_icon = icons.icon('gear', 12, '#C9BCF5'); up_icon_built = icons.icon('gear', 12, '#1B1500')
+    data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk, 'up': up_icon, 'upBuilt': up_icon_built, 'up18': icons.icon('gear', 18, '#FFFFFF')}
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD7 = ' + json.dumps(data, ensure_ascii=False) + ';'
 
 def build_gc7():

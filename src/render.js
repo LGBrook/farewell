@@ -26,7 +26,7 @@ FW.costHTML = function(cost, size=20){
   return `<span class="cost">${out.join('')}</span>`;
 };
 // Wooden animal meeples (design thread meeples.json): dark under-copy outline, tinted fill, clipped grain + light gradient.
-const MALIAS = {'red squirrel':'squirrel'};
+const MALIAS = {'red squirrel':'squirrel', monkey:'macaque'};   // meeples.json keeps the 'macaque' key for the monkey
 let meepleDefsDone = false;
 function meepleDefs(){
   if(meepleDefsDone || typeof document==='undefined' || !FW.MEEPLES) return; meepleDefsDone = true;
@@ -134,9 +134,9 @@ const UPG_AT = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'],
 FW.UPG_AT = UPG_AT;
 function minis(s, key){
   const list = UPG_AT[key]; if(!list) return '';
-  return `<div class="minis">${list.map(u=>{ const built = s.upgrades.includes(u); const U = H().upg(u); return `<span class="mini7 ${built?'built':''}" data-upgrade="${u}" title="${esc(U?U.name:u)}${built?' (built)':''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${built?'#1B1500':'#C9BCF5'}" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>`; }).join('')}</div>`;
+  const B7 = FW.BOARD7||{}; return `<div class="minis">${list.map(u=>{ const built = s.upgrades.includes(u); const U = H().upg(u); return `<span class="mini7 ${built?'built':''}" data-upgrade="${u}" title="${esc(U?U.name:u)}${built?' (built)':''}">${(built?B7.upBuilt:B7.up)||''}</span>`; }).join('')}</div>`;
 }
-const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[600,835,200],
+const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[585,835,225],
   library:[475,232], camera:[475,352], med:[815,232], comm:[815,352], airlock:[985,352], walk:[985,560,220,'solar'],
   o2:[405,560,220,'o2'], h2o:[405,690,220,'h2o'], kitchen:[815,560], rec:[815,680], reactor:[815,800] };
 const HATCH = {1:[600,220], 2:[940,220], 3:[940,690], 4:[770,782]};
@@ -243,8 +243,9 @@ function pads(s){
   // Spot 3 on the station: the rocket lies on its side, nose in the Docking Bay cutout. Spots 1 and 2 are on Ground Control.
   const D = (FW.BOARD7||{}).dock, R = (FW.BOARD7||{}).rocket; if(!D || !R) return '';
   const [x,y] = LAYOUT.supply, tx = x + D.L, ty = y + D.h/2;
-  if(s.rocket.pos===3) return `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s)}</div>`;
-  return `<div class="rspot" data-rocket-spot="3" style="left:${(tx-R.H).toFixed(1)}px;top:${(ty-R.W/2).toFixed(1)}px">${D.slot}</div>`;
+  const tail = tx - R.H, fly = `<svg width="1400" height="1000" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><path d="M0 ${ty.toFixed(0)} H${(tail-10).toFixed(0)}" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${(tail-18).toFixed(0)} ${(ty-6).toFixed(0)} L${(tail-6).toFixed(0)} ${ty.toFixed(0)} L${(tail-18).toFixed(0)} ${(ty+6).toFixed(0)} Z" fill="#6B97F7"/></svg><div class="flylabel" style="left:14px;top:${(ty-22).toFixed(0)}px">FROM GROUND CONTROL · LAUNCH PAD</div>`;
+  if(s.rocket.pos===3) return fly + `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s)}</div>`;
+  return fly + `<div class="rspot" data-rocket-spot="3" style="left:${(tx-R.H).toFixed(1)}px;top:${(ty-R.W/2).toFixed(1)}px">${D.slot}</div>`;
 }
 function arrowDown(x,y,h,c='#7B61C9'){ return `<svg class="aarrow" width="24" height="${h}" style="position:absolute;left:${x-12}px;top:${y}px" aria-hidden="true"><line x1="12" y1="0" x2="12" y2="${h-10}" stroke="${c}" stroke-width="3" stroke-dasharray="6 4"/><path d="M4 ${h-12} L12 ${h} L20 ${h-12} Z" fill="${c}"/></svg>`; }
 function hatch(s, n, x, y){
