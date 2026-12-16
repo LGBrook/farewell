@@ -257,7 +257,7 @@ function hatch(s, n, x, y){
 function boardLegend(s){
   const B = FW.BOARD7; if(!B) return '';
   const alien = s && s.rules && !s.rules.C2;   // Brig symbol only with the Alien expansion
-  return `<div class="b7legend"><div class="lg-p">${B.purposes.map(p=>`<span><i style="background:${p.color}"></i>${esc(p.text)}</span>`).join('')}</div>
+  return `<div class="b7legend" data-nosym><div class="lg-p">${B.purposes.map(p=>`<span><i style="background:${p.color}"></i>${esc(p.text)}</span>`).join('')}</div>
     <div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
 }
 FW.boardHTML = function(s){

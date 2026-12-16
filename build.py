@@ -71,7 +71,7 @@ def build_board7():
           # Ground Control load tile with the nose cutout in its bottom edge (design gc.py rocket lane)
           'load': {'x': 380, 'y': 490, 'w': 480, 'h': 150, 'at': 400, 'd': icons.notch_outline(480, 150, R['half'] * K, 'bottom', 400)}}
     up_icon = icons.icon('gear', 12, '#C9BCF5'); up_icon_built = icons.icon('gear', 12, '#1B1500')
-    data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk, 'up': up_icon, 'upBuilt': up_icon_built, 'up18': icons.icon('gear', 18, '#FFFFFF')}
+    data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk, 'up': up_icon, 'upBuilt': up_icon_built, 'up18': icons.icon('gear', 18, '#FFFFFF'), 'sym': {k: icons.tsym(t, 16) for k, t in (('H₂O', 'H₂O'), ('O₂', 'O₂'), ('Power', 'Power'), ('Food', 'Food'))}}
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD7 = ' + json.dumps(data, ensure_ascii=False) + ';'
 
 def build_gc7():

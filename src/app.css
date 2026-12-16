@@ -632,3 +632,5 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .gcstage .upg7 .orow{display:flex;gap:6px;flex-wrap:wrap}
 .gcstage .upg7 .uslot{width:52px;height:40px;border:1.5px dashed #5B6B86;border-radius:5px;font-size:7.5px;line-height:1.1;color:#B8C6DE;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;box-sizing:border-box;overflow:hidden}
 .gcstage .upg7 small{font-size:9.5px;color:#8FA1BF}
+.sym{display:inline-flex;vertical-align:middle;margin:0 1px;line-height:0}
+.sym svg{width:1.25em;height:1.25em}

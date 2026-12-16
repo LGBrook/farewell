@@ -975,6 +975,36 @@ function showPeek(el, x, y){
   pk.style.left = left+'px'; pk.style.top = Math.max(8,top)+'px';
 }
 function hidePeek(){ const pk = $('#peek'); if(pk) pk.hidden = true; }
+
+// Shawna (Dec 16): wherever the text says O₂, H₂O, Power, Food, Research or Publicity, show its symbol instead.
+// Works on text nodes after anything renders (board, cards, logs, modals); the word stays as title/aria-label.
+const SYM_RE = /(^|[^\w])(H₂O|H2O|O₂|O2|Power|Food|Research|Publicity)(?![\w₂])/g;
+function symHTML(w){
+  const B = (FW.BOARD7||{}).sym||{}; const k = w==='H2O'?'H₂O':w==='O2'?'O₂':w;
+  const svg = k==='Research' ? FW.tokenIcon('R',15) : k==='Publicity' ? FW.tokenIcon('P',15) : B[k];
+  return svg ? `<span class="sym" title="${k}" role="img" aria-label="${k}">${svg}</span>` : null;
+}
+function symify(root){
+  if(!root || app.settings.noSym) return;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => {
+    const p = n.parentElement; if(!p) return NodeFilter.FILTER_REJECT;
+    if(p.closest('svg, script, style, textarea, input, select, option, .sym, [data-nosym], title')) return NodeFilter.FILTER_REJECT;
+    SYM_RE.lastIndex = 0; return SYM_RE.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; } });
+  const list = []; while(tw.nextNode()) list.push(tw.currentNode);
+  for(const n of list){
+    const html = n.nodeValue.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(SYM_RE, (m, pre, w) => { const h = symHTML(w); return h ? pre + h : m; });
+    const t = document.createElement('template'); t.innerHTML = html; n.replaceWith(t.content);
+  }
+}
+FW.symify = symify;
+function wireSym(){
+  if(wireSym.on) return; wireSym.on = true;
+  let queued = false; const pend = new Set();
+  const mo = new MutationObserver(ms => { for(const m of ms){ m.addedNodes.forEach(x=>{ if(x.nodeType===1 && !x.classList.contains('sym')) pend.add(x); else if(x.nodeType===3 && x.parentElement) pend.add(x.parentElement); }); if(m.type==='characterData' && m.target.parentElement) pend.add(m.target.parentElement); }
+    if(!queued && pend.size){ queued = true; requestAnimationFrame(()=>{ queued = false; const xs=[...pend]; pend.clear(); xs.forEach(x=>{ if(x.isConnected) symify(x); }); }); } });
+  mo.observe(document.body, {childList:true, subtree:true, characterData:true});
+  symify(document.body);
+}
 function wirePeek(){
   if($('#peek')) return;
   const pk = document.createElement('div'); pk.id='peek'; pk.hidden = true; pk.setAttribute('aria-hidden','true'); document.body.appendChild(pk);
@@ -999,7 +1029,7 @@ FW.boot = function(){
   if(saved && saved.settings) app.settings = saved.settings;
   app.settings.sound = Object.assign({on:true, vol:0.6, chime:'bell', fx:true}, app.settings.sound||{}); FW.sound.settings = app.settings.sound;
   document.addEventListener('pointerdown', FW.sound.unlock, {passive:true});
-  wirePeek();
+  wirePeek(); wireSym();
   const g = (location.hash.match(/g=([A-Z0-9]{5})/i)||[])[1];
   if(g && FW.net.available()) return openOnline(g.toUpperCase(), false);
   setupScreen();
