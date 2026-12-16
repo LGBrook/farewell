@@ -133,7 +133,7 @@ const SP = {
 const UPG_AT = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'], supply:['rocket','efficiency','recycler'], reactor:['reactor'], lab:['lab'], kitchen:['plants'], airlock:['airlock'], cabin2:['staffing']};
 FW.UPG_AT = UPG_AT;
 function minis(s, key){
-  const list = UPG_AT[key]; if(!list) return '';
+  const list = (UPG_AT[key]||[]).filter(u=>s.upgrades.includes(u)); if(!list.length) return '';   // only built upgrades get a mark (Shawna, Dec 16)
   const B7 = FW.BOARD7||{}; return `<div class="minis">${list.map(u=>{ const built = s.upgrades.includes(u); const U = H().upg(u); return `<span class="mini7 ${built?'built':''}" data-upgrade="${u}" title="${esc(U?U.name:u)}${built?' (built)':''}">${(built?B7.upBuilt:B7.up)||''}</span>`; }).join('')}</div>`;
 }
 const LAYOUT = { capsule:[645,112], lab:[645,232], control:[645,352], cabin2:[645,560], cabin4:[645,680], supply:[585,835,225],
