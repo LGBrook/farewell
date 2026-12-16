@@ -265,7 +265,7 @@ function render0(){
   const pr = FW.prompt(s);
   const who = actor();
   const ck = (pr.type==='turn'||pr.type==='submit') ? `${s.phase}.${s.round}.${pr.type}.${who}` : null;
-  if(ck && ck!==app.lastChime && !s.over && !remote(who)){ app.lastChime = ck; FW.sound.chime(); }
+  if(ck && ck!==app.lastChime && !s.over && !remote(who)){ app.lastChime = ck; FW.sound.chime(); if(FW.net.on && document.hidden) bgNotify(s, pr, who); }
   if(FW.net.on){ const mine = who!=null && !remote(who) && !s.over; document.title = (mine?'● Your turn · ':'')+'Farewell'; }
   if(!$('#game')){ $('#app').innerHTML = gameShell(); window.scrollTo(0,0); }
   $('#topbar').innerHTML = topbar(s, pr);
@@ -286,9 +286,9 @@ function render0(){
   if(s.over) return showEnd(s);
   // reveal modal once per round
   const rk = `${s.phase}.${s.round}`;
-  if(s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !s.queue.length){ app.seenReveal = rk; save(); revealOnBoard(s); }
+  if(s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !s.queue.length){ app.seenReveal = rk; save(); if(document.hidden) app.missed = 'reveal'; else revealOnBoard(s); }
   // end-of-round walkthrough, once per round
-  if(s.cleanup && app.seenCleanup!==s.cleanup.key){ app.seenCleanup = s.cleanup.key; save(); playCleanup(s); }
+  if(s.cleanup && app.seenCleanup!==s.cleanup.key){ app.seenCleanup = s.cleanup.key; save(); if(document.hidden) app.missed = 'cleanup'; else playCleanup(s); }
   else if(app.cl && app.cl.s===s) applyCleanup(app.cl.i, true);
 }
 function gameShell(){
@@ -1162,12 +1162,37 @@ function wirePeek(){
   document.addEventListener('click', e=>{ if(swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } hidePeek(); }, true);
 }
 
+// ---------- background tabs (Shawna, Dec 16): chime + notification when it's your turn, clean catch-up on return ----------
+function bgNotify(s, pr, who){
+  const p = s.players[who]; const txt = pr.type==='submit' ? 'Choose your event card.' : 'It’s your turn to place a token.';
+  try{ if(globalThis.Notification && Notification.permission==='granted'){ const n = new Notification(`Farewell: ${p.name}, your turn`, {body:txt, tag:'farewell-turn', renotify:true}); n.onclick = () => { window.focus(); n.close(); }; } }catch(e){}
+  // blink the tab title until they come back
+  clearInterval(app.blink); let k = 0; app.blink = setInterval(()=>{ if(!document.hidden){ clearInterval(app.blink); document.title = '● Your turn · Farewell'; return; } document.title = (k++%2) ? '● Your turn · Farewell' : '🔔 YOUR TURN'; }, 1000);
+}
+function askNotify(){
+  if(!globalThis.Notification || Notification.permission!=='default') return;
+  try{ Notification.requestPermission().then(()=>{ if(app.s) render(); }); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ if(FW.sound.keepAlive) FW.sound.keepAlive(true); return; }
+  if(FW.sound.keepAlive) FW.sound.keepAlive(false);
+  clearInterval(app.blink);
+  if(!app.s) return;
+  // finish anything that was half-played while away, then make sure the online game is up to date
+  const sk = $('#ev-skip'); if(sk && !sk.hidden) sk.click();
+  const cs = $('#cl-skip'); if(cs && !cs.hidden) cs.click();
+  if(FW.net.on && FW.net.resync) FW.net.resync();
+  if(app.missed){ toast(app.missed==='cleanup' ? 'A round ended while you were away. The board is up to date (Menu has the game log).' : 'New events hit the station while you were away. The board is up to date.'); app.missed = null; }
+  render();
+});
+
 // ---------- boot ----------
 FW.boot = function(){
   const saved = load();
   if(saved && saved.settings) app.settings = saved.settings;
   app.settings.sound = Object.assign({on:true, vol:0.6, chime:'bell', fx:true}, app.settings.sound||{}); FW.sound.settings = app.settings.sound;
   document.addEventListener('pointerdown', FW.sound.unlock, {passive:true});
+  document.addEventListener('pointerdown', () => { if(FW.net.on && FW.net.mySeats.length) askNotify(); }, {passive:true});
   wirePeek(); wireSym();
   const g = (location.hash.match(/g=([A-Z0-9]{5})/i)||[])[1];
   if(g && FW.net.available()) return openOnline(g.toUpperCase(), false);

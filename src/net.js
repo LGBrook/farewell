@@ -94,12 +94,13 @@ net.open = async function(code, onChange){
   if(net.unwatch) net.unwatch();
   net.on = true; net.code = code; net.onChange = onChange; net.applied = []; net.state = null; net.game = null;
   setTimeout(()=>net.openChat(), 0);
-  net.unwatch = B.watch(code, g => {
+  const onGameF = g => {
     const opts = cleanOpts(g.opts); if(!opts){ onChange('bad'); return; }
     g = Object.assign({}, g, {opts}); net.game = g; net.mySeats = Object.entries(g.seats||{}).filter(([k,v])=>v && v.uid===net.uid).map(([k])=>+k).sort((a,b)=>a-b);
     if(!net.state) net.state = FW.newGame(g.opts);
     onChange('seats');
-  }, list => {
+  };
+  const onMovesF = list => {
     if(!net.game) return;
     const recs = list.map(r=>r.m);
     const same = net.applied.length<=recs.length && net.applied.every((m,k)=>m===recs[k]);
@@ -108,7 +109,10 @@ net.open = async function(code, onChange){
     for(let k=from; k<recs.length; k++){ let m; try{ m = JSON.parse(recs[k]); }catch(e){ continue; } if(list[k].p!=null && m.player!==list[k].p) continue; const r = FW.act(s, m); if(!r.error) s = r.state; }
     net.applied = recs; net.state = s; net.records = list;
     onChange('moves');
-  });
+  };
+  net.unwatch = B.watch(code, onGameF, onMovesF);
+  // coming back to a tab that slept: listen again from scratch so nothing is missed (same moves = no change)
+  net.resync = () => { if(!net.on || net.code!==code) return; if(net.unwatch) net.unwatch(); net.unwatch = B.watch(code, onGameF, onMovesF); };
 };
 // ---------- table chat (Shawna, Dec 16) ----------
 net.chat = []; net.chatErr = null; net.onChat = null;

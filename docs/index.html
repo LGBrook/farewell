@@ -831,7 +831,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .uface .tname{color:#fff!important;opacity:1}.tile.t8.uface{filter:none;opacity:1}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:31 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:32 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2280,6 +2280,9 @@ function ac(){
   try{ ctx = new C(); master = ctx.createGain(); master.connect(ctx.destination); }catch(e){ ctx = null; }
   return ctx;
 }
+// keep the audio device awake while the tab is in the background, so the turn chime still plays
+let hum = null;
+S.keepAlive = on => { const c = ac(); if(!c) return; if(on){ if(hum || c.state!=='running') return; const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.0001; o.frequency.value = 30; o.connect(g); g.connect(c.destination); o.start(); hum = o; } else if(hum){ try{ hum.stop(); }catch(e){} hum = null; } };
 S.unlock = () => { const c = ac(); if(c && c.state==='suspended') c.resume().catch(()=>{}); };
 function tone(f, t0, dur, {type='sine', vol=0.3, to=null, attack=0.005}={}){
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -2415,12 +2418,13 @@ net.open = async function(code, onChange){
   if(net.unwatch) net.unwatch();
   net.on = true; net.code = code; net.onChange = onChange; net.applied = []; net.state = null; net.game = null;
   setTimeout(()=>net.openChat(), 0);
-  net.unwatch = B.watch(code, g => {
+  const onGameF = g => {
     const opts = cleanOpts(g.opts); if(!opts){ onChange('bad'); return; }
     g = Object.assign({}, g, {opts}); net.game = g; net.mySeats = Object.entries(g.seats||{}).filter(([k,v])=>v && v.uid===net.uid).map(([k])=>+k).sort((a,b)=>a-b);
     if(!net.state) net.state = FW.newGame(g.opts);
     onChange('seats');
-  }, list => {
+  };
+  const onMovesF = list => {
     if(!net.game) return;
     const recs = list.map(r=>r.m);
     const same = net.applied.length<=recs.length && net.applied.every((m,k)=>m===recs[k]);
@@ -2429,7 +2433,10 @@ net.open = async function(code, onChange){
     for(let k=from; k<recs.length; k++){ let m; try{ m = JSON.parse(recs[k]); }catch(e){ continue; } if(list[k].p!=null && m.player!==list[k].p) continue; const r = FW.act(s, m); if(!r.error) s = r.state; }
     net.applied = recs; net.state = s; net.records = list;
     onChange('moves');
-  });
+  };
+  net.unwatch = B.watch(code, onGameF, onMovesF);
+  // coming back to a tab that slept: listen again from scratch so nothing is missed (same moves = no change)
+  net.resync = () => { if(!net.on || net.code!==code) return; if(net.unwatch) net.unwatch(); net.unwatch = B.watch(code, onGameF, onMovesF); };
 };
 // ---------- table chat (Shawna, Dec 16) ----------
 net.chat = []; net.chatErr = null; net.onChat = null;
@@ -2810,7 +2817,7 @@ function render0(){
   const pr = FW.prompt(s);
   const who = actor();
   const ck = (pr.type==='turn'||pr.type==='submit') ? `${s.phase}.${s.round}.${pr.type}.${who}` : null;
-  if(ck && ck!==app.lastChime && !s.over && !remote(who)){ app.lastChime = ck; FW.sound.chime(); }
+  if(ck && ck!==app.lastChime && !s.over && !remote(who)){ app.lastChime = ck; FW.sound.chime(); if(FW.net.on && document.hidden) bgNotify(s, pr, who); }
   if(FW.net.on){ const mine = who!=null && !remote(who) && !s.over; document.title = (mine?'● Your turn · ':'')+'Farewell'; }
   if(!$('#game')){ $('#app').innerHTML = gameShell(); window.scrollTo(0,0); }
   $('#topbar').innerHTML = topbar(s, pr);
@@ -2831,9 +2838,9 @@ function render0(){
   if(s.over) return showEnd(s);
   // reveal modal once per round
   const rk = `${s.phase}.${s.round}`;
-  if(s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !s.queue.length){ app.seenReveal = rk; save(); revealOnBoard(s); }
+  if(s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !s.queue.length){ app.seenReveal = rk; save(); if(document.hidden) app.missed = 'reveal'; else revealOnBoard(s); }
   // end-of-round walkthrough, once per round
-  if(s.cleanup && app.seenCleanup!==s.cleanup.key){ app.seenCleanup = s.cleanup.key; save(); playCleanup(s); }
+  if(s.cleanup && app.seenCleanup!==s.cleanup.key){ app.seenCleanup = s.cleanup.key; save(); if(document.hidden) app.missed = 'cleanup'; else playCleanup(s); }
   else if(app.cl && app.cl.s===s) applyCleanup(app.cl.i, true);
 }
 function gameShell(){
@@ -3707,12 +3714,37 @@ function wirePeek(){
   document.addEventListener('click', e=>{ if(swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } hidePeek(); }, true);
 }
 
+// ---------- background tabs (Shawna, Dec 16): chime + notification when it's your turn, clean catch-up on return ----------
+function bgNotify(s, pr, who){
+  const p = s.players[who]; const txt = pr.type==='submit' ? 'Choose your event card.' : 'It’s your turn to place a token.';
+  try{ if(globalThis.Notification && Notification.permission==='granted'){ const n = new Notification(`Farewell: ${p.name}, your turn`, {body:txt, tag:'farewell-turn', renotify:true}); n.onclick = () => { window.focus(); n.close(); }; } }catch(e){}
+  // blink the tab title until they come back
+  clearInterval(app.blink); let k = 0; app.blink = setInterval(()=>{ if(!document.hidden){ clearInterval(app.blink); document.title = '● Your turn · Farewell'; return; } document.title = (k++%2) ? '● Your turn · Farewell' : '🔔 YOUR TURN'; }, 1000);
+}
+function askNotify(){
+  if(!globalThis.Notification || Notification.permission!=='default') return;
+  try{ Notification.requestPermission().then(()=>{ if(app.s) render(); }); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ if(FW.sound.keepAlive) FW.sound.keepAlive(true); return; }
+  if(FW.sound.keepAlive) FW.sound.keepAlive(false);
+  clearInterval(app.blink);
+  if(!app.s) return;
+  // finish anything that was half-played while away, then make sure the online game is up to date
+  const sk = $('#ev-skip'); if(sk && !sk.hidden) sk.click();
+  const cs = $('#cl-skip'); if(cs && !cs.hidden) cs.click();
+  if(FW.net.on && FW.net.resync) FW.net.resync();
+  if(app.missed){ toast(app.missed==='cleanup' ? 'A round ended while you were away. The board is up to date (Menu has the game log).' : 'New events hit the station while you were away. The board is up to date.'); app.missed = null; }
+  render();
+});
+
 // ---------- boot ----------
 FW.boot = function(){
   const saved = load();
   if(saved && saved.settings) app.settings = saved.settings;
   app.settings.sound = Object.assign({on:true, vol:0.6, chime:'bell', fx:true}, app.settings.sound||{}); FW.sound.settings = app.settings.sound;
   document.addEventListener('pointerdown', FW.sound.unlock, {passive:true});
+  document.addEventListener('pointerdown', () => { if(FW.net.on && FW.net.mySeats.length) askNotify(); }, {passive:true});
   wirePeek(); wireSym();
   const g = (location.hash.match(/g=([A-Z0-9]{5})/i)||[])[1];
   if(g && FW.net.available()) return openOnline(g.toUpperCase(), false);

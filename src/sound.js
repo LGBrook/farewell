@@ -9,6 +9,9 @@ function ac(){
   try{ ctx = new C(); master = ctx.createGain(); master.connect(ctx.destination); }catch(e){ ctx = null; }
   return ctx;
 }
+// keep the audio device awake while the tab is in the background, so the turn chime still plays
+let hum = null;
+S.keepAlive = on => { const c = ac(); if(!c) return; if(on){ if(hum || c.state!=='running') return; const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.0001; o.frequency.value = 30; o.connect(g); g.connect(c.destination); o.start(); hum = o; } else if(hum){ try{ hum.stop(); }catch(e){} hum = null; } };
 S.unlock = () => { const c = ac(); if(c && c.state==='suspended') c.resume().catch(()=>{}); };
 function tone(f, t0, dur, {type='sine', vol=0.3, to=null, attack=0.005}={}){
   const o = ctx.createOscillator(), g = ctx.createGain();
