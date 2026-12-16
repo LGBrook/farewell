@@ -685,3 +685,22 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .b8legend .lg-i{display:flex;flex-wrap:wrap;gap:4px 12px;background:rgba(19,33,59,.85);border:1px solid var(--line);border-radius:10px;padding:8px}
 .tile.t8.dock .tin{padding-left:var(--dockpad)}
 .tile.t8.dock{background:#13213B}
+
+/* Rulebook (Dec 16) */
+.modal.rbmodal{max-width:1040px}
+.rulebook{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;margin-top:8px}
+.rbnav{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;gap:2px;max-height:70vh;overflow:auto}
+.rbnav a{color:var(--mute);text-decoration:none;font-size:13px;padding:5px 8px;border-radius:8px}
+.rbnav a:hover{background:#1B2B48;color:#fff}
+.rbbody{font-size:14.5px;line-height:1.5;max-width:720px}
+.rbbody section{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px;scroll-margin-top:10px}
+.rbbody h3{font-family:var(--head);font-size:19px;color:#fff;margin:0 0 6px}
+.rbbody h4{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:12px 0 4px}
+.rbbody ul,.rbbody ol{padding-left:20px;margin:6px 0}
+.rbbody li{margin:4px 0}
+.rbbody .rbnote{font-size:13px;color:var(--mute)}
+.rbbody .rbo{color:#F6B27A}.rbbody .rbr{color:#F59B9B}
+.rbt{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+.rbt th,.rbt td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.rbt th{background:#13213B;color:var(--dim);font-weight:700}
+@media (max-width:760px){ .rulebook{grid-template-columns:minmax(0,1fr)} .rbbody{min-width:0;overflow-wrap:anywhere} .rbt{table-layout:fixed} .rbnav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none} .rbnav a{background:#13213B;font-size:12px} .rbbody{font-size:14px} }

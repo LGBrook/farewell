@@ -169,7 +169,7 @@ def build_gc7():
 
 def main():
     js = []
-    for f in ('data.js', 'engine.js', 'render.js', 'sound.js', 'net.js', 'ui.js'):
+    for f in ('data.js', 'engine.js', 'render.js', 'sound.js', 'net.js', 'rulebook.js', 'ui.js'):
         js.append((ROOT / 'src' / f).read_text())
     js.insert(1, build_art())
     js.insert(2, build_board7())

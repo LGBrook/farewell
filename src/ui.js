@@ -246,7 +246,7 @@ function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
   return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
-   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
@@ -379,7 +379,7 @@ function wireBoard(){
   });
   $$('[data-stack]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); const sys=el.dataset.stack; modal(`<h2>Ongoing ${sys==='solar'?'solar':sys==='o2'?'O₂':'H₂O'} events</h2><div class="cards">${s.stacks[sys].map(id=>FW.eventCard(id)).join('')}</div>`, {cls:'wide'}); });
   const b = id => $('#'+id);
-  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
+  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
   const bu = b('b-upgs'); if(bu) bu.onclick = () => { if(app.settings.upgHidden){ app.settings.upgHidden=false; save(); render(); } const u = $('#upgrades'); if(u) u.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block:'start'}); };
   const bo = b('b-orders'); if(bo) bo.onclick = () => modal(`<h2>Orders pile (face up)</h2><p>These cards become cubes on the rocket when loaded at Ground Control.</p><div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'sm'})).join('')||'<p>No orders yet.</p>'}</div>`, {cls:'wide'});
 }
@@ -870,12 +870,17 @@ function showEnd(s){
   $('#end-rec').onclick = showRecord;
   $('#again').onclick = () => { closeModal(); app.s=null; localStorage.removeItem(SAVE_KEY); render(); };
 }
-function showRules(){
+function showSettings(){
   const s = app.s;
-  modal(`<h2>Rules in this game</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
+  modal(`<h2>Game settings</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
     <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3.</li></ol>`, {cls:'wide'});
 }
+function showRules(){
+  const m = modal(`<h2>Farewell rulebook</h2>${FW.rulebookHTML(app.s)}`, {cls:'wide rbmodal', nomin:true});
+  m.querySelectorAll('[data-rb]').forEach(a=>a.onclick = e => { e.preventDefault(); const t = m.querySelector('#rb-'+a.dataset.rb); if(t) t.scrollIntoView({behavior:'smooth', block:'start'}); });
+}
+FW.showRules = showRules;
 function showHelp(){
   modal(`<h2>How to play (quick)</h2>
   <ol class="help"><li>Each round everyone secretly submits an event card. A few are drawn at random and hit the station.</li>
@@ -885,8 +890,8 @@ function showHelp(){
   <li>Fix ongoing events at the regulators (O₂, H₂O) or on a spacewalk (Power). Fixes score repairs.</li>
   <li>Send Research and Publicity to Ground Control and Lobby Congress to reach each phase’s funding goal, or the mission ends.</li>
   <li>Score points with upgrades, repairs, papers and spacewalks, plus your secret role.</li></ol>
-  <div class="choices"><button class="primary" id="h-tut">Start the guided tour</button></div>`, {cls:'wide'});
-  $('#h-tut').onclick = () => { closeModal(); startTutorial(); };
+  <div class="choices"><button class="primary" id="h-tut">Start the guided tour</button><button class="ghost" id="h-rb">Read the full rulebook</button></div>`, {cls:'wide'});
+  $('#h-tut').onclick = () => { closeModal(); startTutorial(); }; $('#h-rb').onclick = () => showRules();
 }
 function showMenu(){
   const m = modal(`<h2>Menu</h2><div class="choices col"><label class="sw"><input type="checkbox" id="m-hide" ${app.settings.hideHands?'checked':''}><span><b>Pass-and-play privacy</b></span></label>

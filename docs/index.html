@@ -692,9 +692,28 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .b8legend .lg-i{display:flex;flex-wrap:wrap;gap:4px 12px;background:rgba(19,33,59,.85);border:1px solid var(--line);border-radius:10px;padding:8px}
 .tile.t8.dock .tin{padding-left:var(--dockpad)}
 .tile.t8.dock{background:#13213B}
+
+/* Rulebook (Dec 16) */
+.modal.rbmodal{max-width:1040px}
+.rulebook{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;margin-top:8px}
+.rbnav{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;gap:2px;max-height:70vh;overflow:auto}
+.rbnav a{color:var(--mute);text-decoration:none;font-size:13px;padding:5px 8px;border-radius:8px}
+.rbnav a:hover{background:#1B2B48;color:#fff}
+.rbbody{font-size:14.5px;line-height:1.5;max-width:720px}
+.rbbody section{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px;scroll-margin-top:10px}
+.rbbody h3{font-family:var(--head);font-size:19px;color:#fff;margin:0 0 6px}
+.rbbody h4{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:12px 0 4px}
+.rbbody ul,.rbbody ol{padding-left:20px;margin:6px 0}
+.rbbody li{margin:4px 0}
+.rbbody .rbnote{font-size:13px;color:var(--mute)}
+.rbbody .rbo{color:#F6B27A}.rbbody .rbr{color:#F59B9B}
+.rbt{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+.rbt th,.rbt td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.rbt th{background:#13213B;color:var(--dim);font-weight:700}
+@media (max-width:760px){ .rulebook{grid-template-columns:minmax(0,1fr)} .rbbody{min-width:0;overflow-wrap:anywhere} .rbt{table-layout:fixed} .rbnav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none} .rbnav a{background:#13213B;font-size:12px} .rbbody{font-size:14px} }
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 01:07 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 01:56 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2213,6 +2232,86 @@ net.link = code => location.origin + location.pathname + location.search + '#g='
 })();
 
 ;
+// Farewell rulebook (Shawna, Dec 16: the Rules button opens the real rulebook; the old panel is now "Game settings").
+// Written for players, follows this game's switches and difficulty. Lists (rooms, upgrades, roles, scoring) come from the game data.
+(function(){
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RN = {O:'O',H:'H',C:'C',Al:'Al',Au:'Au'};
+function costText(c){ if(!c) return ''; const parts=[]; if(c.set) parts.push('one of each cube'); Object.entries(c).forEach(([k,v])=>{ if(k==='set') return; parts.push(k==='R'?`${v} Research`:k==='P'?`${v} Publicity`:`${v} ${RN[k]||k}`); }); return parts.join(' + '); }
+function scoreRows(){
+  const T = FW.SCORE_TABLE, cats = [['upgrades','Upgrades'],['repairs','Repairs'],['papers','Published papers'],['spacewalks','Spacewalks']];
+  const band = (rows, pts) => { const i = rows.findIndex(r=>r[1]===pts); if(i<0) return '–'; const lo = rows[i][0], hi = i>0 ? rows[i-1][0]-1 : null; return hi==null ? `${lo}+` : lo===hi ? `${lo}` : `${lo}–${hi}`; };
+  return `<table class="rbt"><tr><th>Points</th>${cats.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${[-1,1,2,3,4].map(p=>`<tr><td><b>${p>0?'+':''}${p}</b></td>${cats.map(c=>`<td>${band(T[c[0]],p)}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+FW.rulebookHTML = function(s){
+  const r = s ? s.rules : {}; const n = s ? s.players.length : 4;
+  const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
+  const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
+  const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
+  const goals = d.goals.map(FW.money);
+  const sections = [
+  ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases of 3 rounds</b> (9 rounds). At the same time, each of you chases your own points and a secret role.</p>
+   <p>The crew survives together only if the station holds out and Ground Control is funded at the end of every phase. If the crew survives, the player with the most points wins. If the mission fails, everyone loses${alien?' (except a Coward, see Roles)':''}.</p>
+   <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>`],
+  ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.</li>
+   <li>Health starts at 10. All score markers start at 0.</li>
+   <li>Food, Power, O₂ and H₂O start at 20, the top of each track. Funding starts at $0.</li>
+   <li>Deal 3 event cards to each player. Lay out 4 upgrade cards face up on Ground Control.</li>
+   <li>Put the robot on its dock and the rocket on its load spot (1) at Ground Control. Put 1 Publicity on the Video Camera.</li>
+   <li>Shuffle the roles${alien?' (Spy, Politician, Academic, Hoarder, Handyman, Visionary and Coward)':' (Spy, Politician, Academic, Hoarder, Handyman, Visionary)'} and deal 1 face down to each player. Keep yours secret.</li>
+   ${r.C7?'<li>Deal each player 1 face-up specialty card (see Specialties).</li>':''}
+   <li>Choose a first player.</li></ul>`],
+  ['round','A round', `<ol class="rbsteps"><li><b>Events.</b> Everyone draws 1 event card, then secretly puts 1 card from their hand face down in the middle. Add 1 card from the deck and shuffle them. Reveal ${ev.join(', ').replace(/, (\d)$/,' or $1')} of them (Phase I, II, III); the rest are discarded. Revealed events happen right away.</li>
+   <li><b>Actions.</b> Starting with the first player and going clockwise, each player places 1 token on an open space and does that action. Keep going around until all tokens are placed. Astronaut tokens go on the station, the Ground Control token goes on Ground Control. If a token has no open space left, it goes unused.</li>
+   <li><b>Upkeep.</b> Work across the life-support tracks from left to right. For each one, first move it, then check its color:
+     <ul><li><b>Food:</b> −1 per player.</li><li><b>Power:</b> +1 from the solar arrays, minus each Power event in its lane.</li><li><b>O₂:</b> minus each O₂ event in its lane and each open hull breach.</li><li><b>H₂O:</b> minus each H₂O event in its lane.</li></ul>
+     Food, O₂ or H₂O in <b class="rbo">orange (6–12)</b>: everyone loses 1 health. In <b class="rbr">red (1–5)</b>: everyone loses 2. Power in orange makes O₂ and H₂O drop 1 more; in red, 2 more. Then add 1 Publicity to the Video Camera, and add anything your built upgrades collect.</li>
+   <li><b>Reset.</b> A launched rocket docks at the Docking Bay. Take back your tokens (tokens in the Airlock stay${alien?', and so does a token in the Brig':''}). The first-player token passes clockwise.</li></ol>
+   <p><b>After round 3 of each phase:</b> check funding (see Funding). The robot returns to its dock. ${alien?'A token in the Brig is sent home. ':''}Everyone draws or discards back to 3 cards.</p>`],
+  ['events','Event cards', `<p>Every event card does two jobs: its picture side is an <b>event</b> that can hit the station, and its colored strip is an <b>order</b> for cubes (see Getting cubes).</p>
+   <ul><li><b>Ongoing breakdowns</b> (leaks, shorts, solar damage) go in the lane beside the room they hit: the O₂ Regulator, the H₂O Regulator, or the Space Walk for Power. Each one drains its track every round until someone fixes it. Cards cascade in the lane so every card's bubbles stay visible: the pink bubble is what it drains, the blue bubble is what it costs to fix.</li>
+   <li><b>Hull breaches</b> open a numbered hatch. An open breach drains O₂ every round until someone patches it.</li>
+   <li><b>One-time events</b> (food poisoning, cost overruns and so on) happen once.</li>
+   <li><b>Blockers</b> close a room or a step for this round.</li>
+   <li>Some cards say you may <b>play them from your hand</b> at the Control Panel for a personal benefit.</li></ul>
+   <p>Fixing a breakdown or patching a breach scores you 1 repair.</p>`],
+  ['station','Station rooms', `<p>Each room holds 1 token per round unless it shows more spots. The Laboratory, Library and Medical Center get a second spot with 4 or more players. Rooms are colored by what they give.</p>
+   <h4>Vitals</h4><ul>${['o2','h2o','kitchen','med','airlock'].map(room).join('')}<li><b>Space Walk.</b> Only from the Airlock, the round after you went in. Each walker takes 1 Research, 1 Publicity and 1 cube of their choice, then together you may pay to fix Power events. The walker who acts pays what they choose; the partner may pay the rest or refuse (then that card stays broken). A fix paid by one walker scores them 1 repair; a shared fix scores each walker half, rounded up. Each walker also scores 1 spacewalk.</li></ul>
+   <p class="rbnote">Airlock: your partner can be another player's free token or the robot. Two tokens of one color can't both be inside. Nobody may enter while someone is on the Space Walk this round. Next round, either token may spacewalk or leave and take another action.</p>
+   <h4>Resources</h4><ul>${['comm','supply','reactor','rec'].map(room).join('')}</ul>
+   <h4>Points</h4><ul>${['lab','camera','library'].map(room).join('')}</ul>
+   <h4>Cards and building</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
+   <h4>Hull breaches</h4><p>Patch an open breach by taking its hatch space and paying: ${[1,2,3,4].map(h=>`<b>${h}</b> ${costText(FW.HOLES[h].cost)} (drains ${FW.HOLES[h].loss} O₂ a round)`).join(', ')}.</p>`],
+  ['gc','Ground Control', `<p>Each player has 1 Ground Control token a round. Each space holds 1 token.</p>
+   <ul>${['lobby','food','robot','draw1'].map(room).join('')}
+   ${single ? room('load') : `<li><b>Load (5 spots, one per cube color).</b> Take a color: every face-up order card showing that color goes on the rocket. A card showing two colors loads whole.</li>`}
+   ${room('launch')}</ul>`],
+  ['cubes','Getting cubes', `<ol class="rbsteps"><li><b>Order.</b> At the Comm Link, send any cards from your hand to the Orders pile at Ground Control. Orders lie face up; anyone may look.</li>
+   <li><b>Load.</b> ${single?'At the Load space, choose which order cards go on the rocket, as many as fit.':'Take a Load spot to put every order showing that color on the rocket.'} The rocket holds 20 cubes. Food tokens from Food Shipment ride along and don't count. ${r.C6?'Orders that don\'t fit wait for the next flight.':'Orders that don\'t fit are discarded.'}</li>
+   <li><b>Launch.</b> Take Launch to move the rocket to the launch pad (2). At the end of that round it docks at the Docking Bay (3).</li>
+   <li><b>Unload.</b> At the Docking Bay, add the food to the Food track (each food token is worth 2 Food per player). You take 3 cubes, then each player clockwise takes 3, round after round, until the rocket is empty. The rocket then goes back to Ground Control.</li></ol>
+   <p>The Nuclear Reactor and the Rec Room are the other ways to get the cubes you need.</p>`],
+  ['health','Life support and health', `<ul><li>Each track runs from 20 down to 0. Green is 13–20, orange 6–12, red 1–5.</li>
+   <li>If a track hits 0, every player permanently loses a token, and their health resets to full.</li>
+   <li>Health runs from 10 down. At 1 you are too weak to work: you have 1 fewer astronaut token each round until healed. At 0 you lose a token for good (it counts as dead), and your health resets to 10.</li>
+   <li>The Medical Center gives 3 health.</li></ul>`],
+  ['funding','Funding', `<p>Send Research and Publicity to Ground Control through the Comm Link, then take Lobby Congress: each one sent becomes $100M of funding.</p>
+   <p>Funding must reach <b>${goals[0]}</b> by the end of Phase I, <b>${goals[1]}</b> by Phase II and <b>${goals[2]}</b> by Phase III. If it falls short at a phase end, the mission is over.</p>`],
+  ['upgrades','Upgrades', `<p>At the Control Panel, build 1 face-up upgrade: pay its cost, move your Upgrades marker up 1, and put the card on the room it improves (Advertising Campaign and Streamlined Supply Chains have no room). Refill the row. Its effect starts right away and helps everyone.</p>
+   <table class="rbt"><tr><th>Upgrade</th><th>Cost</th><th>Effect</th></tr>${FW.UPGRADES.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${esc(costText(r.C4&&u.costC4?u.costC4:u.cost))}</td><td>${esc(u.text)}</td></tr>`).join('')}</table>`],
+  ['roles','Roles', `<p>Your role is secret until the end. It adds bonus points.</p><ul>${FW.ROLES.filter(x=>alien||x.id!=='coward').map(x=>`<li><b>${esc(x.name)}.</b> ${esc(x.text)}</li>`).join('')}</ul>`],
+  ...(r.C7?[['spec','Specialties', `<p>Your specialty is face up and lasts all game.</p><ul>${FW.CHARACTERS.map(c=>`<li><b>${esc(c.name)}.</b> ${esc(c.text)}</li>`).join('')}</ul>`]]:[]),
+  ['end','End of the game and scoring', `<p>The game ends after Phase III, when funding falls short at a phase end, or when every token is dead or sent home. Only a crew that survives Phase III with funding met can win.</p>
+   <p>Score each of your four tracks with this table, lose 2 points for each of your tokens that died or was sent home, then add your role bonus.</p>${scoreRows()}`],
+  ['level','Difficulty', `<p>Difficulty changes one thing only: how many events are revealed each round. Easy reveals phase + 0, Normal phase + 1 (the standard game), Hard phase + 3.${r.C8?' Player count adjusts it too: 3 players reveal 1 fewer, 5 or 6 players 1 more.':''}</p>
+   <p>This game: <b>${esc(d.name)}</b>${s?`, ${n} players`:''}: ${ev.join(' / ')} events a round in Phases I / II / III. The Ground Control main screen shows the count for each phase.</p>`]
+  ];
+  return `<div class="rulebook"><nav class="rbnav" data-nosym>${sections.map(([id,t])=>`<a href="#rb-${id}" data-rb="${id}">${esc(t)}</a>`).join('')}</nav>
+    <div class="rbbody">${sections.map(([id,t,h])=>`<section id="rb-${id}"><h3>${esc(t)}</h3>${h}</section>`).join('')}</div></div>`;
+};
+})();
+
+;
 // Farewell prototype UI: one device, pass-and-play.
 (function(){
 const FW = globalThis.FW, H = FW.helpers, RES = FW.RES, esc = FW.esc;
@@ -2461,7 +2560,7 @@ function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
   return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
-   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
@@ -2594,7 +2693,7 @@ function wireBoard(){
   });
   $$('[data-stack]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); const sys=el.dataset.stack; modal(`<h2>Ongoing ${sys==='solar'?'solar':sys==='o2'?'O₂':'H₂O'} events</h2><div class="cards">${s.stacks[sys].map(id=>FW.eventCard(id)).join('')}</div>`, {cls:'wide'}); });
   const b = id => $('#'+id);
-  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
+  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
   const bu = b('b-upgs'); if(bu) bu.onclick = () => { if(app.settings.upgHidden){ app.settings.upgHidden=false; save(); render(); } const u = $('#upgrades'); if(u) u.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block:'start'}); };
   const bo = b('b-orders'); if(bo) bo.onclick = () => modal(`<h2>Orders pile (face up)</h2><p>These cards become cubes on the rocket when loaded at Ground Control.</p><div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'sm'})).join('')||'<p>No orders yet.</p>'}</div>`, {cls:'wide'});
 }
@@ -3085,12 +3184,17 @@ function showEnd(s){
   $('#end-rec').onclick = showRecord;
   $('#again').onclick = () => { closeModal(); app.s=null; localStorage.removeItem(SAVE_KEY); render(); };
 }
-function showRules(){
+function showSettings(){
   const s = app.s;
-  modal(`<h2>Rules in this game</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
+  modal(`<h2>Game settings</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
     <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3.</li></ol>`, {cls:'wide'});
 }
+function showRules(){
+  const m = modal(`<h2>Farewell rulebook</h2>${FW.rulebookHTML(app.s)}`, {cls:'wide rbmodal', nomin:true});
+  m.querySelectorAll('[data-rb]').forEach(a=>a.onclick = e => { e.preventDefault(); const t = m.querySelector('#rb-'+a.dataset.rb); if(t) t.scrollIntoView({behavior:'smooth', block:'start'}); });
+}
+FW.showRules = showRules;
 function showHelp(){
   modal(`<h2>How to play (quick)</h2>
   <ol class="help"><li>Each round everyone secretly submits an event card. A few are drawn at random and hit the station.</li>
@@ -3100,8 +3204,8 @@ function showHelp(){
   <li>Fix ongoing events at the regulators (O₂, H₂O) or on a spacewalk (Power). Fixes score repairs.</li>
   <li>Send Research and Publicity to Ground Control and Lobby Congress to reach each phase’s funding goal, or the mission ends.</li>
   <li>Score points with upgrades, repairs, papers and spacewalks, plus your secret role.</li></ol>
-  <div class="choices"><button class="primary" id="h-tut">Start the guided tour</button></div>`, {cls:'wide'});
-  $('#h-tut').onclick = () => { closeModal(); startTutorial(); };
+  <div class="choices"><button class="primary" id="h-tut">Start the guided tour</button><button class="ghost" id="h-rb">Read the full rulebook</button></div>`, {cls:'wide'});
+  $('#h-tut').onclick = () => { closeModal(); startTutorial(); }; $('#h-rb').onclick = () => showRules();
 }
 function showMenu(){
   const m = modal(`<h2>Menu</h2><div class="choices col"><label class="sw"><input type="checkbox" id="m-hide" ${app.settings.hideHands?'checked':''}><span><b>Pass-and-play privacy</b></span></label>
