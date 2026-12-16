@@ -15,7 +15,7 @@ const stats = {survived:0, funding:0, lost:0, errors:0, rounds:0, deathsPerGame:
 for(let g=0; g<games; g++){
   const rules = preset==='original' ? {} : {C3:true,C4:true,C5:true,C6:true, C7: preset==='all'};
   const colors = FW.COLORS.slice(0,np);
-  let s = FW.newGame({players: colors.map(c=>({name:c.animal, color:c.id})), rules, difficulty:diff, seed: Math.floor(r()*1e9)});
+  let s = FW.newGame({players: colors.map(c=>({name:c.animal, color:c.id})), rules, difficulty:diff, seed: Math.floor(r()*1e9), walkV:+(process.env.WALKV||3)});
   let steps = 0, lastErr = 0;
   while(!s.over && steps<20000){
     const m = botMove(s);

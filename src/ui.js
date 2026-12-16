@@ -193,17 +193,17 @@ function setupScreen(){
   };
   const gather = () => { const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
     const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
-    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0, walkV:2}; };
+    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0, walkV:3}; };
   const bo = $('#online'); if(bo) bo.onclick = async () => { bo.disabled = true; bo.textContent = 'Creating…';
     try{ const code = await FW.net.create(gather()); location.hash = 'g='+code; openOnline(code, true); }
     catch(e){ bo.disabled = false; bo.textContent = 'Create online game'; toast('Could not create the game: '+e.message, 'bad'); } };
   const bj = $('#join'); if(bj) bj.onclick = () => { const m = modal(`<h2>Join an online game</h2><p>Type the 5-letter game code, or just open the game link you were sent.</p><input id="jcode" maxlength="5" autocapitalize="characters" style="font-size:22px;letter-spacing:.2em;text-transform:uppercase;width:10em"><div class="choices"><button class="primary" id="jgo">Join</button></div>`, {nomin:true});
     $('#jgo',m).onclick = () => { const code = $('#jcode',m).value.trim().toUpperCase(); if(code.length!==5) return toast('Game codes have 5 letters.','bad'); closeModal(); location.hash = 'g='+code; openOnline(code, true); }; };
   $('#tut').onclick = () => { app.settings.hideHands = false; startGame({players: FW.COLORS.slice(0,3).map(c=>({name:c.crew,color:c.id})), rules:{C3:true,C4:true,C5:true,C6:true}, difficulty:'easy', seed: 7}); startTutorial(); };
-  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); if(app.s && !(app.s.walkV>=2) && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))) app.s.walkV = 2; app.viewer=null; render(); };
+  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); if(app.s && !(app.s.walkV>=3) && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))) app.s.walkV = 3; app.viewer=null; render(); };
 }
 function startGame(opts){
-  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0; if(opts.walkV==null) opts.walkV = 2;
+  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0; if(opts.walkV==null) opts.walkV = 3;
   app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date().toISOString(), t0:Date.now(), opts, moves:[], undos:0};
   app.s = FW.newGame(opts); app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null;
   save(); render();
@@ -243,8 +243,8 @@ async function openOnline(code, showSeats){
       if($('#modal') && !$('#lobby') && !$('#modal.min')){ const pr = FW.prompt(app.s); if(pr.player==null || remote(pr.player)) closeModal(); }
       app.lastModalHistory = app.s.history;
       render();
-      if(what==='moves' && app.s && !(app.s.walkV>=2) && !app.s.over && !app.flowSent && N.mySeats.length && !app.draft && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))){
-        app.flowSent = true; const m = {type:'flow', player:N.mySeats[0]}; if(!FW.act(app.s, m).error) N.send(m); }
+      if(what==='moves' && app.s && !(app.s.walkV>=3) && !app.s.over && !app.flowSent && N.mySeats.length && !app.draft && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))){
+        app.flowSent = true; const m = {type:'flow', player:N.mySeats[0], v:3}; if(!FW.act(app.s, m).error) N.send(m); }
     });
   }catch(e){ toast('Online play failed: '+e.message, 'bad'); location.hash=''; setupScreen(); }
 }
@@ -358,7 +358,7 @@ function gcPanel(s){
       <span class="formula">${g.formula}</span>${ut}${extra}
       <span class="spot" style="border-color:${g.color}">${occ(sp)}</span></span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
   const goals = FW.DIFFICULTY[s.difficulty].goals;
-  const top = Math.min(15, Math.max(11, goals[2], s.funding));
+  const top = Math.max(15, goals[2], s.funding);   // track grows if the crew goes past $1.5B
   let cells=''; for(let v=1; v<=top; v++){ const gi = goals.indexOf(v);
     cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
   // events that hit the station each round: phase + difficulty shift (Normal 2/3/4)
@@ -509,6 +509,7 @@ function renderDock(s, pr, who){
     d.innerHTML = `<div class="dock-head"><b>Round summary</b><small>Watch the end-of-round steps on the board, then press Continue.${pr.player!=null?` ${esc(s.players[pr.player].name)} has a decision next.`:''}</small></div>`;
     return;
   }
+  if(pr.type!=='supplyPick') app.ahead = null;
   if(remote(who) && pr.type==='supplyPick' && FW.net.on && pr.order.some(j=>FW.net.mySeats.includes(j))){ unloadAhead(s, pr); return; }
   if(remote(who)){
     const p = s.players[who]; const seat = (FW.net.game.seats||{})[who];
@@ -572,17 +573,22 @@ function stepperRow(prefix, max, label, p){ return RES.filter(r=>max(r)>0).map(r
 // Online: while someone else picks from the rocket, you choose your picks now; they are taken the moment your turn comes
 // (any that ran out are skipped and you're asked). Uses the wish list, so it works the same at the table.
 function unloadAhead(s, pr){
-  const d = $('#dock'); const i = pr.order.find(j=>FW.net.mySeats.includes(j)); const p = s.players[i];
-  app.ahead = app.ahead && app.ahead.i===i ? app.ahead : {i, picks:(s.wishes[i]||[]).slice(0,6)};
-  const A = app.ahead, saved = JSON.stringify(s.wishes[i]||[])===JSON.stringify(A.picks) && A.picks.length;
+  // Shawna (Dec 16): one panel per seat on this device (two players on one laptop), named and coloured; picks start fresh each unloading
+  const d = $('#dock'); const seats = pr.order.filter(j=>FW.net.mySeats.includes(j) && j!==pr.player);
+  const key = `${s.phase}.${s.round}.${s.rocket.pos}.${pr.order.join('')}`;
+  if(!app.ahead || app.ahead.key!==key) app.ahead = {key, seats:{}};
   const cnt = r => (s.rocket.cargo[r]||0);
-  d.innerHTML = `<div class="dock-head"><b>Rocket unloading: ${esc(s.players[pr.player].name)} is picking</b><small>Choose your ${UNLOAD} cubes now. They’re taken automatically as soon as it’s your pick; if one has run out by then, you’ll be asked.</small></div>
-    <div class="ahead"><div class="cubepick">${RES.map(r=>`<button type="button" class="cp" data-cube="${r}" ${cnt(r)?'':'disabled'}>${FW.cube(r,26)}<small>${cnt(r)} on board</small></button>`).join('')}</div>
-    <div class="wishlist">${A.picks.length?A.picks.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${k+1}. ${FW.cube(c,18)} ✕</button>`).join(''):'<span class="fine">Tap cubes in the order you want them.</span>'}</div>
-    <span class="dock-btns"><button class="primary" id="ah-ok" ${A.picks.length&&!saved?'':'disabled'}>${saved?'Saved ✓':'Save my picks'}</button></span></div>`;
-  $$('#dock .cp').forEach(b=>b.onclick=()=>{ if(A.picks.length<6){ A.picks.push(b.dataset.cube); renderDock(s, pr, pr.player); padForDock(); } });
-  $$('#dock [data-k]').forEach(b=>b.onclick=()=>{ A.picks.splice(+b.dataset.k,1); renderDock(s, pr, pr.player); padForDock(); });
-  $('#ah-ok').onclick = () => { act({type:'wish', player:i, list:A.picks.slice()}); toast('Saved. Your cubes are taken as soon as it’s your pick.'); };
+  const sec = i => { const p = s.players[i]; const A = app.ahead.seats[i] = app.ahead.seats[i] || {picks:(s.wishes[i]||[]).slice(0,6)};
+    const saved = JSON.stringify(s.wishes[i]||[])===JSON.stringify(A.picks) && A.picks.length;
+    return `<div class="aheadseat" data-seat="${i}" style="--pc:${colorHex(p)}"><div class="ahwho">${FW.meeple(colorHex(p),26,p.name)}<b>${esc(p.name)}</b><small>picks ahead</small></div>
+      <div class="ahead"><div class="cubepick">${RES.map(r=>`<button type="button" class="cp" data-cube="${r}" ${cnt(r)?'':'disabled'}>${FW.cube(r,26)}<small>${cnt(r)} on board</small></button>`).join('')}</div>
+      <div class="wishlist">${A.picks.length?A.picks.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${k+1}. ${FW.cube(c,18)} ✕</button>`).join(''):'<span class="fine">Tap cubes in the order you want them.</span>'}</div>
+      <span class="dock-btns"><button class="primary ah-ok" ${A.picks.length&&!saved?'':'disabled'}>${saved?`Saved for ${esc(p.name)} ✓`:`Save ${esc(p.name)}’s picks`}</button></span></div></div>`; };
+  d.innerHTML = `<div class="dock-head"><b>Rocket unloading: ${esc(s.players[pr.player].name)} is picking</b><small>Choose your ${UNLOAD} cubes now, plus a few spares in case one runs out. They’re taken automatically as soon as it’s your pick; if your list runs out, you’ll be asked. When only one kind of cube is left it’s handed out automatically.</small></div>${seats.map(sec).join('')}`;
+  $$('#dock .aheadseat').forEach(el=>{ const i = +el.dataset.seat, A = app.ahead.seats[i];
+    $$('.cp',el).forEach(b=>b.onclick=()=>{ if(A.picks.length<6){ A.picks.push(b.dataset.cube); renderDock(s, pr, pr.player); padForDock(); } });
+    $$('[data-k]',el).forEach(b=>b.onclick=()=>{ A.picks.splice(+b.dataset.k,1); renderDock(s, pr, pr.player); padForDock(); });
+    $('.ah-ok',el).onclick = () => { act({type:'wish', player:i, list:A.picks.slice()}); toast(`Saved. ${s.players[i].name}’s cubes are taken as soon as it’s their pick.`); }; });
 }
 const UNLOAD = 3;
 function wishModal(i){
@@ -609,7 +615,7 @@ function promptModal(s, q){
     // cubes already taken for this pick from the saved list (Shawna: looked like "it only let me take one")
     const got = []; for(let k=s.log.length-1; k>=0 && got.length<UNLOAD; k--){ const mt = /^(.*) takes 1 (\w+) from the rocket \(picked ahead\)\.$/.exec(s.log[k].text||''); if(!mt || mt[1]!==p.name) break; got.unshift(mt[2]); }
     const aheadNote = got.length && q.left<UNLOAD ? `<p class="ahnote">Your saved picks already took ${got.map(c=>FW.cube(c,16)).join(' ')}. ${max<q.left?'':`The rest of your list has run out on the rocket, so choose your last ${max}.`}</p>` : '';
-    const m = modal(`<h2>${esc(p.name)}: take ${max} ${got.length&&q.left<UNLOAD?'more ':''}cube${max>1?'s':''} from the rocket</h2>${aheadNote}<p>Tap ${max>1?`up to ${max} cubes (tap the same color twice for two)`:'a cube'}, then Confirm once. Picks go round 3 at a time until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes on board.</p>${W}${cubePicker('c',{count:r=>`${s.rocket.cargo[r]||0} on board`})}<div class="wishlist" id="pk"></div>${okRow('Confirm', '<button class="ghost" id="b-wish">Wish list for later picks</button>')}`, {closable:false});
+    const m = modal(`<div class="pickwho" style="--pc:${colorHex(p)}">${FW.meeple(colorHex(p),30,p.name)}<b>${esc(p.name)}</b><small>is picking</small></div><h2>${esc(p.name)}: take ${max} ${got.length&&q.left<UNLOAD?'more ':''}cube${max>1?'s':''} from the rocket</h2>${aheadNote}<p>Tap ${max>1?`up to ${max} cubes (tap the same color twice for two)`:'a cube'}, then Confirm once. Picks go round 3 at a time until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes on board.</p>${W}${cubePicker('c',{count:r=>`${s.rocket.cargo[r]||0} on board`})}<div class="wishlist" id="pk"></div>${okRow('Confirm', '<button class="ghost" id="b-wish">Wish list for later picks</button>')}`, {closable:false});
     const left = r => (s.rocket.cargo[r]||0) - picks.filter(x=>x===r).length;
     const draw = () => { $('#pk',m).innerHTML = picks.length ? picks.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${FW.cube(c,20)} ${c} ✕</button>`).join('') : '<span class="fine">Nothing picked yet.</span>';
       $$('#pk [data-k]',m).forEach(b=>b.onclick=()=>{ picks.splice(+b.dataset.k,1); draw(); });
@@ -668,6 +674,31 @@ function promptModal(s, q){
       <div class="choices"><button class="ghost" id="c-no">Refuse</button><button class="primary" id="c-yes" ${H.hasCubes(p,q.rest)?'':'disabled'}>Pay the rest</button></div>`, {closable:false, cls:'wide'});
     $('#c-no',m).onclick = () => send({accept:false});
     $('#c-yes',m).onclick = () => send({accept:true});
+  }
+  else if(q.type==='walkPartner'){
+    // Shawna (Dec 16): the partner's ONE window: their cube, chip in on what the lead asked, and fix anything the lead left
+    const a = s.players[q.from]; const open = s.stacks.solar.filter(id=>!q.asks.some(x=>x.card===id));
+    const st = {cube:null, yes:new Set(q.asks.map(x=>x.card)), fix:new Set()};
+    const m = modal(`<h2>${esc(p.name)}: your side of the spacewalk</h2><p>You’re out with ${esc(a.name)}. Take your cube${q.asks.length?`, then decide whether to pay the rest of what ${esc(a.name)} asked you about (a shared fix scores you both half, rounded up; any you skip stays broken and ${esc(a.name)} gets those cubes back)`:''}${open.length?`${q.asks.length?'. You can also':', then you can'} fix any solar damage ${esc(a.name)} left, paying it all yourself`:''}.</p>
+      <div id="sw-wallet"></div><h3>Your cube</h3>${cubePicker('swc')}
+      ${q.asks.length?`<h3>${esc(a.name)} asks you to chip in</h3><div class="asks">${q.asks.map(x=>`<label class="askrow"><input type="checkbox" data-ask="${x.card}" checked>${FW.eventCard(x.card,{cls:'sm'})}<span><small>${esc(a.name)} paid</small> ${Object.values(x.give).some(v=>v)?FW.costHTML(x.give,16):'<small>nothing</small>'}<br><small>You pay</small> <span class="need" data-need="${x.card}"></span></span></label>`).join('')}</div>`:''}
+      ${open.length?`<h3>Left broken: fix it yourself?</h3><div class="asks">${open.map(id=>`<label class="askrow"><input type="checkbox" data-fix="${id}">${FW.eventCard(id,{cls:'sm'})}<span><small>You pay it all</small> <span class="need" data-need="${id}"></span></span></label>`).join('')}</div>`:''}
+      ${!q.asks.length&&!open.length?'<p class="fine">No solar damage to fix.</p>':''}
+      <p class="fine" id="sw-msg"></p><div class="choices"><button class="primary" id="pc-ok" disabled>Pick your cube</button></div>`, {closable:false, cls:'wide'});
+    const res = () => { const r = Object.assign({}, p.res); if(st.cube) r[st.cube]++; return r; };
+    const draw = () => { const r = res(), pr = Object.assign({}, p, {res:r}); const need = {};
+      q.asks.forEach(x=>{ if(st.yes.has(x.card)) RES.forEach(k=>need[k]=(need[k]||0)+(x.rest[k]||0)); const el = $(`[data-need="${x.card}"]`,m); if(el) el.innerHTML = needHTML(pr, x.rest); });
+      open.forEach(id=>{ const c = H.fixCost(p, H.ev(id).fix); if(st.fix.has(id)) RES.forEach(k=>need[k]=(need[k]||0)+(c[k]||0)); const el = $(`[data-need="${id}"]`,m); if(el) el.innerHTML = needHTML(pr, c); });
+      $('#sw-wallet',m).innerHTML = wallet(pr, `${esc(p.name)} will have`);
+      const ok = !!st.cube && H.hasCubes(pr, need);
+      $('#sw-msg',m).textContent = st.cube && !ok ? 'You don’t have enough cubes for everything ticked.' : '';
+      const nY = st.yes.size, nF = st.fix.size, b = $('#pc-ok',m); b.disabled = !ok;
+      b.textContent = !st.cube ? 'Pick your cube' : `Take ${st.cube}${nY?`, chip in on ${nY}`:''}${nF?`, fix ${nF}`:''}${!nY&&!nF?', fix nothing':''}`; };
+    $$('[data-name=swc] .cp',m).forEach(b=>b.onclick=()=>{ st.cube = b.dataset.cube; $$('[data-name=swc] .cp',m).forEach(x=>x.classList.toggle('on',x===b)); draw(); });
+    $$('[data-ask]',m).forEach(c=>c.onchange=()=>{ c.checked ? st.yes.add(+c.dataset.ask) : st.yes.delete(+c.dataset.ask); draw(); });
+    $$('[data-fix]',m).forEach(c=>c.onchange=()=>{ c.checked ? st.fix.add(+c.dataset.fix) : st.fix.delete(+c.dataset.fix); draw(); });
+    $('#pc-ok',m).onclick = () => { if(st.cube) send({cube:st.cube, cards:[...st.yes], fixes:[...st.fix]}); };
+    draw();
   }
   else if(q.type==='walkContribute'){
     const a = s.players[q.from];
@@ -796,9 +827,9 @@ function spacewalkModal(i){
   const partner = walkers.find(j=>j!==i); const pp = partner!=null ? s.players[partner] : null;
   const share = walkers.length ? Math.floor(s.accrue.walk/walkers.length) : 0;
   const cards = s.stacks.solar; const st = {cube:null, mode:{}, give:{}};
-  const m = modal(`<h2>${esc(p.name)}: spacewalk</h2><p>${walkers.map(j=>esc(s.players[j].name)).join(' and ')} go out and each take 1 Research, 1 Publicity and a cube${share?` (and ${share} H from the Wind Turbine)`:''}. Pick your cube, then decide each broken solar array: fix it yourself, pay part and ask ${pp?esc(pp.name):'your partner'} for the rest, or leave it.${pp?` ${esc(pp.name)} then takes their cube and answers your asks in one go.`:''}</p>
+  const m = modal(`<h2>${esc(p.name)}: spacewalk</h2><p>${walkers.map(j=>esc(s.players[j].name)).join(' and ')} go out and each take 1 Research, 1 Publicity and a cube${share?` (and ${share} H from the Wind Turbine)`:''}. Pick your cube, then decide each broken solar array: fix it yourself, pay part and ask ${pp?esc(pp.name):'your partner'} for the rest, or leave it.${pp?` ${esc(pp.name)} then takes their cube and answers your asks in one go${s.walkV>=3?', and can fix anything you leave':''}.`:''}</p>
     <div id="sw-wallet"></div><h3>Your cube</h3>${cubePicker('swc')}
-    ${cards.length?`<h3>Solar damage</h3><div class="swcards">${cards.map(id=>`<div class="swrow" data-card="${id}">${FW.eventCard(id,{cls:'sm'})}<div class="swctl"><div class="seg">${['leave','all'].concat(pp?['ask']:[]).map(md=>`<button type="button" data-md="${md}">${md==='leave'?'Leave it':md==='all'?'Fix: I pay all':'Pay part, ask '+esc(pp.name)}</button>`).join('')}</div><div class="swneed"></div><div class="swgive"></div></div></div>`).join('')}</div>`:'<p class="fine">No solar damage right now.</p>'}
+    ${cards.length?`<h3>Solar damage</h3><div class="swcards">${cards.map(id=>`<div class="swrow" data-card="${id}">${FW.eventCard(id,{cls:'sm'})}<div class="swctl"><div class="seg">${['leave','all'].concat(pp?['ask']:[]).map(md=>`<button type="button" data-md="${md}">${md==='leave'?(pp&&s.walkV>=3?'Leave it for '+esc(pp.name):'Leave it'):md==='all'?'Fix: I pay all':'Pay part, ask '+esc(pp.name)}</button>`).join('')}</div><div class="swneed"></div><div class="swgive"></div></div></div>`).join('')}</div>`:'<p class="fine">No solar damage right now.</p>'}
     <p class="fine" id="sw-msg"></p><div class="choices"><button class="primary" id="pc-ok" disabled>Pick your cube</button></div>`, {cls:'wide'});
   const res = () => { const r = Object.assign({}, p.res); if(st.cube) r[st.cube]++; r.H += share; return r; };
   const draw = () => { const r = res(); const used = {}; let ok = !!st.cube;
@@ -1036,9 +1067,9 @@ function showEnd(s){
 }
 function showSettings(){
   const s = app.s;
-  modal(`<h2>Game settings</h2><p>Difficulty: <b>${FW.DIFFICULTY[s.difficulty].name}</b> — ${FW.DIFFICULTY[s.difficulty].label}</p>
+  modal(`<h2>Game settings</h2><div class="diffbox"><span>Difficulty</span><b>${FW.DIFFICULTY[s.difficulty].name}</b><small>${FW.DIFFICULTY[s.difficulty].label} This game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} events per round in Phases I / II / III.</small></div>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3.</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
 }
 // ---------- table chat for online games (Shawna, Dec 16) ----------
 const chatUI = {open:false, seen:0, unread:0, as:null};

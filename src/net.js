@@ -69,7 +69,7 @@ function cleanOpts(o){
   const rules = {}; FW.RULES.forEach(r=>{ if(o.rules && o.rules[r.id]===true) rules[r.id] = true; });
   const difficulty = FW.DIFFICULTY[o.difficulty] ? o.difficulty : 'normal';
   const seed = Number.isInteger(o.seed) ? o.seed>>>0 : 1;
-  const out = {players, rules, difficulty, seed}; if(o.walkV===2) out.walkV = 2;   // spacewalk flow v2 (Dec 16); older games keep v1
+  const out = {players, rules, difficulty, seed}; if(o.walkV===2||o.walkV===3) out.walkV = o.walkV;   // spacewalk flow v2 (Dec 16); older games keep v1
   return out;
 }
 net.cleanOpts = cleanOpts;

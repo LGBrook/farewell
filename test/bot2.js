@@ -79,6 +79,7 @@ function answerFor(s, pr){
         for(const id of open){ const c = H.fixCost(p,H.ev(id).fix); const g = {}, rest = {}; RES.forEach(r=>{ const k = Math.min(c[r]||0, p.res[r]||0); if(k) g[r]=k; if((c[r]||0)-k>0) rest[r]=(c[r]||0)-k; });
           if(H.hasCubes(q, rest)) return {card:id, give:g}; } }
       return {done:true}; }
+    case 'walkPartner': { const a = walkPartnerAns(s, pr, p, best(RES), true); delete a.type; delete a.player; return a; }
     case 'walkContribute': { if(!pr.asks) return {type:'answer', player:pr.player, accept: H.hasCubes(p, pr.rest)}; const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {cards:ok}; }
   }
   return null;
@@ -172,6 +173,15 @@ function turnMove(s, i){
     if(v>bestV){ bestV = v; best = m; }
   }
   return best || {type:'pass', player:i};
+}
+// spacewalk partner window (walkV 3): cube, chip in on asks, fix what the lead left
+function walkPartnerAns(s, pr, p, cube, willing){
+  const left = Object.assign({}, p.res); left[cube]++;
+  const take = c => { if(Object.entries(c).every(([k,v])=>(left[k]||0)>=v)){ Object.entries(c).forEach(([k,v])=>left[k]-=v); return true; } return false; };
+  const cards = willing ? pr.asks.filter(x=>take(x.rest)).map(x=>x.card) : [];
+  const open = s.stacks.solar.filter(id=>!pr.asks.some(x=>x.card===id));
+  const fixes = willing ? open.filter(id=>take(FW.helpers.fixCost(p, FW.helpers.ev(id).fix))) : [];
+  return {type:'answer', player:pr.player, cube, cards, fixes};
 }
 function botMove(s){
   const pr = FW.prompt(s);

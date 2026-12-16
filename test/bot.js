@@ -4,6 +4,15 @@ let seed = 12345;
 const r = () => { seed = (seed*1103515245+12345)>>>0; return seed/4294967296; };
 const pick = a => a[Math.floor(r()*a.length)];
 
+// spacewalk partner window (walkV 3): cube, chip in on asks, fix what the lead left
+function walkPartnerAns(s, pr, p, cube, willing){
+  const left = Object.assign({}, p.res); left[cube]++;
+  const take = c => { if(Object.entries(c).every(([k,v])=>(left[k]||0)>=v)){ Object.entries(c).forEach(([k,v])=>left[k]-=v); return true; } return false; };
+  const cards = willing ? pr.asks.filter(x=>take(x.rest)).map(x=>x.card) : [];
+  const open = s.stacks.solar.filter(id=>!pr.asks.some(x=>x.card===id));
+  const fixes = willing ? open.filter(id=>take(FW.helpers.fixCost(p, FW.helpers.ev(id).fix))) : [];
+  return {type:'answer', player:pr.player, cube, cards, fixes};
+}
 function botMove(s){
   const pr = FW.prompt(s);
   if(pr.type==='submit'){ const i=pr.players[0]; return {type:'submit', player:i, card: pick(s.players[i].hand)}; }
@@ -25,6 +34,7 @@ function botMove(s){
       const W=s.walk, partner = W && W.walkers.find(j=>j!==pr.player);
       if(partner!=null && open.length && r()<0.5){ const id2=open[0]; const f=H.ev(id2).fix, g={}; RES.forEach(x=>{ const k=Math.min(p.res[x], Math.ceil((f[x]||0)/2)); if(k) g[x]=k; }); return {type:'answer', player:pr.player, card:id2, give:g}; }
       return {type:'answer', player:pr.player, done:true}; }
+    case 'walkPartner': return walkPartnerAns(s, pr, p, pick(RES), r()<0.7);
     case 'walkContribute': { if(!pr.asks) return {type:'answer', player:pr.player, accept: H.hasCubes(p, pr.rest)}; const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(r()<0.7 && Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {type:'answer', player:pr.player, cards:ok}; }
     case 'supplyPick': return {type:'answer', player:pr.player, cube: pick(RES.filter(x=>s.rocket.cargo[x]>0))};
   }

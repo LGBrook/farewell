@@ -885,3 +885,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 @media (max-width:900px){ #topbar .tbph{gap:8px;padding:3px 8px} #topbar .tbph .ph2{font-size:10px;gap:4px} #topbar .tbph .ph2 .evchip{display:none} #topbar .tbph .ph2 .pp i{width:10px;height:10px} }
 @media (max-width:900px){ #topbar .tbph .ph2 .gl{display:none} #topbar .tbph{max-width:100%;overflow-x:auto} }
 .ahnote{background:#13284A;border:1px solid #2F5BD3;border-radius:8px;padding:6px 10px;color:#CFE0FF}
+.diffbox{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;background:#13284A;border:1px solid #FFD66B;border-radius:12px;padding:10px 14px;margin:6px 0 14px}.diffbox span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#B8C6DE}.diffbox b{font-size:22px;color:#FFD66B;grid-row:span 2}.diffbox small{grid-column:2;color:#CFE0FF}
+.aheadseat{border-left:4px solid var(--pc);background:rgba(255,255,255,.03);border-radius:10px;padding:6px 10px;margin:6px 0}
+.ahwho,.pickwho{display:flex;align-items:center;gap:8px}.ahwho b,.pickwho b{color:var(--pc);font-size:16px}.ahwho small,.pickwho small{color:#B8C6DE}
+.pickwho{border-left:4px solid var(--pc);padding:4px 10px;margin-bottom:4px;background:rgba(255,255,255,.04);border-radius:8px}

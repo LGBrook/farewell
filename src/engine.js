@@ -104,7 +104,7 @@ FW.newGame = function(opts){
   const rules = {}; FW.RULES.forEach(r => rules[r.id] = !!(opts.rules||{})[r.id]);
   rules.C1 = true; // base game always
   const s = {
-    version:1, walkV: opts.walkV===2 ? 2 : 1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
+    version:1, walkV: [2,3].includes(opts.walkV) ? opts.walkV : 1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
     phase:1, round:1, step:'events', startPlayer:0, turn:0, log:[], over:null,
     tracks:{}, funding:0, deck:[], discard:[], orders:[], gcSupply:{R:0,P:0},
     upgradeDeck:[], upgradeRow:[], upgrades:[], patchCards:{},
@@ -369,7 +369,7 @@ function apply(s, m){
   }
   if(m.type==='flow'){   // switch an older game to the one-window spacewalk (only between spacewalks)
     if(s.walk || s.queue.some(q=>/^walk/.test(q.type))) return 'A spacewalk is still going on.';
-    s.walkV = 2; return null;
+    s.walkV = m.v===3 ? 3 : Math.max(2, s.walkV||1); return null;
   }
   if(s.queue.length && m.type!=='wish'){
     const q = s.queue[0];
@@ -392,6 +392,8 @@ function apply(s, m){
   }
   if(m.type==='wish'){   // unloading wish list (app convenience; any time)
     const list = (m.list||[]).filter(x=>RES.includes(x)).slice(0,30);
+    // games from Dec 16 evening on: picks ahead only count for the unloading going on now (Shawna: old picks carried over)
+    if(s.walkV>=3 && !s.queue.some(q=>q.type==='supplyPick')) return 'The rocket is not being unloaded right now.';
     s.wishes[m.player] = list; return null;
   }
   if(m.type==='usePatch'){
@@ -420,6 +422,11 @@ function autoPicks(s){
   let guard = 0;
   while(s.queue.length && s.queue[0].type==='supplyPick' && guard++<100){
     const q = s.queue[0], w = s.wishes[q.player];
+    // only one kind of cube left: no choice to make, so hand it out (Shawna, Dec 16)
+    const kinds = RES.filter(x=>s.rocket.cargo[x]>0);
+    if(s.walkV>=3 && kinds.length===1){ const x = kinds[0], n = Math.min(q.left, s.rocket.cargo[x]), who = q.player;
+      const e = answer(s, q, {cubes:Array(n).fill(x), quiet:true}); if(e) return;
+      log(s, `${pname(s,who)} takes ${n} ${x} from the rocket (the only kind left).`); s.queue.shift(); continue; }
     const c = w && w.find(x=>s.rocket.cargo[x]>0);
     if(!c) return;
     w.splice(w.indexOf(c),1); const who = q.player;
@@ -624,6 +631,7 @@ function useAirlockToken(s, m){
     if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'}); else s.walk = null;
   }
   s.airlock = s.airlock.filter(x=>x.since===now); occupy(s,'walk',i,'astro');
+  if(s.walkV>=3) walkers.filter(j=>j!==i).forEach(j=>occupy(s,'walk',j,'astro'));   // partner's meeple shows on the Space Walk too (Shawna, Dec 16)
   log(s, `${walkers.map(j=>pname(s,j)).join(' and ')} go on a spacewalk! Each gets 1 Research, 1 Publicity and a cube.`, 'good');
   if(s.queue.length) s.pendingAdvance = true; else advanceTurnIfNeeded(s);
   return null;
@@ -632,13 +640,18 @@ function useAirlockToken(s, m){
 function fixSolar(s, id, payers){
   s.stacks.solar.splice(s.stacks.solar.indexOf(id),1); s.discard.push(id);
   const W = s.walk; W.fixed++;
-  if(payers.length>1) W.joint.push(id); else W.solo[payers[0]] = (W.solo[payers[0]]||0)+1;
-  log(s, `${payers.map(j=>pname(s,j)).join(' and ')} fix ${ev(id).title} on the spacewalk.`, 'good');
+  if(payers.length>1){ W.joint.push(id); if(s.walkV>=3){ W.jp = W.jp||{}; payers.forEach(j=>W.jp[j]=(W.jp[j]||0)+1); } } else W.solo[payers[0]] = (W.solo[payers[0]]||0)+1;
+  log(s, `${payers.map(j=>pname(s,j)).join(' and ')} ${payers.length>1?'fix':'fixes'} ${ev(id).title} on the spacewalk.`, 'good');
 }
 function walkOpen(s){ const W = s.walk; return s.stacks.solar.filter(id=>!(W && W.asks || []).some(a=>a.card===id)); }
 function walkHandOff(s, i, push){
   const W = s.walk; if(!W) return;
   const partners = W.walkers.filter(j=>j!==i), items = [];
+  if(s.walkV>=3 && partners.length){
+    // Shawna (Dec 16): the partner gets ONE window too: take a cube, chip in on what the lead asked, and fix anything the lead left
+    partners.forEach((j,k)=>items.push({type:'walkPartner', player:j, from:i, asks:k===0?W.asks:[], why:'Spacewalk'}));
+    if(push) s.queue.push(...items); else s.queue.splice(1, 0, ...items);
+    return; }
   partners.forEach(j=>items.push({type:'gainCube', player:j, why:'Spacewalk'}));
   if(W.asks.length && partners.length) items.push({type:'walkContribute', player:partners[0], from:i, asks:W.asks, why:'Spacewalk repairs'});
   else finishWalk(s);
@@ -647,7 +660,8 @@ function walkHandOff(s, i, push){
 function finishWalk(s){
   const W = s.walk; if(!W) return; s.walk = null;
   Object.entries(W.solo).forEach(([j,n])=>s.players[+j].repairs += n);
-  if(W.joint.length){ const pts = Math.ceil(W.joint.length/2); W.walkers.forEach(j=>s.players[j].repairs += pts); }
+  if(W.jp) Object.entries(W.jp).forEach(([j,n])=>s.players[+j].repairs += Math.ceil(n/2));   // only the two who shared a fix score it
+  else if(W.joint.length){ const pts = Math.ceil(W.joint.length/2); W.walkers.forEach(j=>s.players[j].repairs += pts); }
   if(W.fixed) log(s, `Spacewalk repairs: ${W.fixed} solar array(s) fixed.`, 'good');
 }
 function loadOrders(s, type){
@@ -674,6 +688,7 @@ function startUnload(s, i, auto){
   if(s.accrue.supply && !auto){ s.players[i].res.Al += s.accrue.supply; s.accrue.supply=0; }
   const order = []; for(let k=0;k<n;k++){ const j=(i+k)%n; if(tokensOwned(s,s.players[j])>0) order.push(j); }
   if(!order.length && rocketLoad(s)>0){ s.rocket.cargo = {}; log(s, 'Nobody is left to unload the rocket.'); }
+  if(s.walkV>=3) s.wishes = {};   // every unloading starts fresh
   if(order.length && rocketLoad(s)>0) s.queue.push({type:'supplyPick', player:order[0], order, idx:0, left:UNLOAD_PICK, why:'Docking Bay'});
   s.rocket.pos = s.upgrades.includes('efficiency') ? 2 : 1;
   if(s.rocket.waitingFood){ s.rocket.food += s.rocket.waitingFood; s.rocket.waitingFood = 0; }
@@ -705,11 +720,11 @@ function answer(s, q, m){
       if(list.some(c=>!RES.includes(c)) || Object.entries(need).some(([c,n])=>(s.rocket.cargo[c]||0)<n)) return 'Choose cubes that are on the rocket.';
       if(m.auto){ const w = s.wishes[q.player]; if(w && w[0]===m.cube) w.shift(); }
       list.forEach(c=>{ s.rocket.cargo[c]--; p.res[c]++; q.left--; });
-      if(list.length>1) log(s, `${p.name} takes ${list.join(', ')} from the rocket.`);
+      if(list.length>1 && !m.quiet) log(s, `${p.name} takes ${list.join(', ')} from the rocket.`);
       if(rocketLoad(s)>0){
         if(q.left<=0){ q.idx = (q.idx+1)%q.order.length; q.left=UNLOAD_PICK; q.player = q.order[q.idx]; }
         s.queue.splice(1,0,Object.assign({},q)); // re-queue the next pick
-      } else { s.rocket.cargo = {}; log(s, 'The rocket is empty and returns to the VAB.'); }
+      } else { s.rocket.cargo = {}; if(s.walkV>=3) s.wishes = {}; log(s, 'The rocket is empty and returns to the VAB.'); }
       return null; }
     case 'tradeOffer': {
       const a = s.players[q.from], give=q.give, take=q.take;
@@ -767,6 +782,24 @@ function answer(s, q, m){
         else { addCubes(a, x.give); log(s, `${p.name} does not chip in, so ${ev(x.card).title} stays broken (${a.name} keeps their cubes).`); } });
       if(s.walk) s.walk.asks = [];
       finishWalk(s); return null; }
+    case 'walkPartner': {
+      const W = s.walk, a = s.players[q.from];
+      if(!RES.includes(m.cube)) return 'Choose a cube.';
+      const yes = (Array.isArray(m.cards) ? m.cards : []).map(Number).filter(id=>q.asks.some(x=>x.card===id));
+      const fixes = [...new Set((Array.isArray(m.fixes) ? m.fixes : []).map(Number))];
+      const open = W ? walkOpen(s) : [];
+      if(fixes.some(id=>!open.includes(id))) return 'Choose solar events that are still broken.';
+      // the cube from the walk can go toward the repairs, so it is added first
+      p.res[m.cube]++;
+      const need = {}; const addNeed = c => RES.forEach(r=>need[r]=(need[r]||0)+(c[r]||0));
+      q.asks.filter(x=>yes.includes(x.card)).forEach(x=>addNeed(x.rest)); fixes.forEach(id=>addNeed(fixCost(p, ev(id).fix)));
+      if(!hasCubes(p, need)){ p.res[m.cube]--; return 'You do not have enough cubes for all of those.'; }
+      q.asks.forEach(x=>{ if(yes.includes(x.card)){ payCubes(p, x.rest); fixSolar(s, x.card, sumVals(x.give)?[q.from, q.player]:[q.player]); }
+        else { addCubes(a, x.give); log(s, `${p.name} does not chip in, so ${ev(x.card).title} stays broken (${a.name} gets their cubes back).`); } });
+      fixes.forEach(id=>{ payCubes(p, fixCost(p, ev(id).fix)); fixSolar(s, id, [q.player]); });
+      if(W) W.asks = [];
+      if(!s.queue.slice(1).some(x=>x.type==='walkPartner')) finishWalk(s);
+      return null; }
     case 'phaseDiscard': { const cs=m.cards||[]; const need=p.hand.length-3; if(cs.length!==need || cs.some(c=>!p.hand.includes(c))) return `Discard ${need} card(s).`; cs.forEach(c=>{p.hand.splice(p.hand.indexOf(c),1); s.discard.push(c);}); return null; }
   }
   return 'Unknown question.';
@@ -859,7 +892,7 @@ function phaseEnd(s){
   if(!(s.robot.holder!=null && s.robot.takenRound===lastRound)) { if(s.robot.holder!=null) log(s, 'The robot returns to its dock.'); s.robot = {holder:null, ready:false, usedThisRound:false, takenRound:null}; }
   if(s.brig){ s.players[s.brig.player].sentHome++; log(s, `${pname(s,s.brig.player)}'s locked-in token is sent home.`, 'bad'); s.brig = null; }
   s.players.forEach((p,i)=>{ p.phaseBonus = 0;
-    if(tokensOwned(s,p)<=0) return;
+    if(tokensOwned(s,p)<=0 || s.phase>=3) return;   // no refill or discard once the game is over (Shawna, Dec 16)
     while(p.hand.length<3) p.hand.push(drawCard(s));
     if(p.hand.length>3) s.queue.push({type:'phaseDiscard', player:i, private:true, why:'End of phase: discard down to 3'});
   });
