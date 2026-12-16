@@ -894,7 +894,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 @media (max-width:900px){ #topbar .tbph .ph2 .gl{display:none} #topbar .tbph{max-width:100%;overflow-x:auto} }
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 20:12 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 20:15 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.PUSH = {"worker": "", "vapid": "BAQooJ-ie-NUjJkg1R-H4UX4lpLEFwaMxYnQaAHgYym6Ug0j7sHwLLm9V7Isj2QQUN54xMkXFZ74MMUihS8Vw68"};
 ;
@@ -2105,8 +2105,8 @@ function robotIcon(size){
   if(!robotDefs && typeof document!=='undefined'){ robotDefs = true; meepleDefs();
     const d = document.createElementNS('http://www.w3.org/2000/svg','svg'); d.setAttribute('width','0'); d.setAttribute('height','0'); d.setAttribute('aria-hidden','true'); d.style.position='absolute';
     d.innerHTML = `<defs><clipPath id="mc-robot"><path d="${ROBOT_D}"/></clipPath></defs>`; document.body.appendChild(d); }
-  const burn = '#5A3A1C';
-  return `<svg class="meeple robotmp" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="Robot"><path d="${ROBOT_D}" fill="#000" fill-opacity="0.4" stroke="#000" stroke-opacity="0.4" stroke-width="3" stroke-linejoin="round"/><path d="${ROBOT_D}" fill="#D9AE72"/><g clip-path="url(#mc-robot)"><use href="#mgrain"/></g>
+  const burn = '#2A2E35';
+  return `<svg class="meeple robotmp" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="Robot"><path d="${ROBOT_D}" fill="#000" fill-opacity="0.4" stroke="#000" stroke-opacity="0.4" stroke-width="3" stroke-linejoin="round"/><path d="${ROBOT_D}" fill="#9AA0A8"/><g clip-path="url(#mc-robot)"><use href="#mgrain"/></g>
     <g fill="none" stroke="${burn}" stroke-opacity=".75" stroke-width="2.6" stroke-linecap="round"><path d="${RR(33,30,34,13,6)}"/><path d="${RR(34,59,32,15,4)}"/><path d="M27 89.5H73"/></g>
     <g fill="${burn}" fill-opacity=".8"><circle cx="43" cy="36.5" r="3.6"/><circle cx="57" cy="36.5" r="3.6"/><circle cx="42" cy="66.5" r="3"/><circle cx="50" cy="66.5" r="3"/><circle cx="58" cy="66.5" r="3"/><circle cx="50" cy="10" r="2.6"/></g></svg>`; }
 FW.robotIcon = robotIcon;
