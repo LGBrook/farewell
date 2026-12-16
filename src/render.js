@@ -280,6 +280,32 @@ FW.boardHTML7 = function(s){
 const LANE_UPG = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind']};
 const UPG_BONUS = {o2reg:'+2 O₂', h2oreg:'+2 H₂O', solar:'+3 Power', scrubbers:'+1 C', wind:'+1 H'};
 const LANE_OF = {o2:['o2','O₂'], h2o:['h2o','H₂O'], walk:['solar','Power']};
+// upgraded action text (design upf): 'set' replaces the room's formula, 'add' prints a bonus line under it
+function upFormula(ups, base){ const U = FW.BOARD8.upf||{}; const set = ups.map(u=>(U[u]||{}).set).find(Boolean); return set || base || ''; }
+function upAdds(ups){ const U = FW.BOARD8.upf||{}; const a = ups.map(u=>(U[u]||{}).add).filter(Boolean); return a.length ? `<div class="upadd">${a.join('')}</div>` : ''; }
+const ROOM_OF_UPG = {}; Object.entries(UPG_AT).forEach(([k,l])=>{ if(!LANE_UPG[k]) l.forEach(u=>ROOM_OF_UPG[u]=k); });
+const GC_UPG = {advert:'lobby', supplychain:null};
+const ACC_UPG = {plants:'O', recycler:'Al', scrubbers:'C', wind:'H'};
+// The ONE face of an upgrade card (Shawna, Dec 16): the same card in the Ground Control market and where it lies once built.
+// Room upgrades reprint their room's action as upgraded (scene, name, formula, worker spots); lane and Ground Control
+// upgrades are the violet "stays" card with a green bonus. Card is 178x127 (station scale); the market shows it at 0.75.
+FW.upgFace = function(s, id, side='left'){
+  const U = H().upg(id); if(!U) return '';
+  const c = H().upgradeCost(s, U, null); const costRow = `<span class="ufcost" title="Cost">${FW.costHTML(Object.assign({R:c.R}, c.cubes), 12)}</span>`;
+  const room = ROOM_OF_UPG[id];
+  if(room){ const B8 = FW.BOARD8, g = B8.spaces[room], b = ((FW.BOARD7||{}).spaces||{})[room]||{};
+    const fake = Object.assign({}, s, {board:{}, airlock:[], upgrades:(s.upgrades||[]).concat(id)});
+    const acc = ACC_UPG[id] ? `<div class="accr"><span class="cyc" aria-hidden="true">↻</span><span>+1</span>${cube(ACC_UPG[id],14)}<span>each round</span></div>` : '';
+    return `<div class="tile t7 t8 upgd uface room" data-upgrade="${id}"><div class="scn" style="left:0">${g.sceneUp||''}</div><div class="band" style="background:#7B61C9"></div>
+      <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:#7B61C9">${b.icon||''}</span><span class="tname">${esc(U.name)}</span></div>
+      <div class="formula">${upFormula([id], b.formula)}</div>${upAdds([id])}${acc}</div></div>
+      <div class="spots8" style="left:8px"><div class="slots">${slotHTML(fake, room, '#9B86E0')}</div></div>${costRow}</div>`; }
+  const text = (s.rules && s.rules.C3 && U.textC3) ? U.textC3 : U.text;
+  const bonus = UPG_BONUS[id] || {advert:'×2 ★', patch:'1 hole', supplychain:(s.rules&&s.rules.C3)?'Food ×3':'+1 color'}[id] || '';
+  const where = LANE_UPG.o2.includes(id)?'O₂ lane':LANE_UPG.h2o.includes(id)?'H₂O lane':LANE_UPG.walk.includes(id)?'Power lane':'Ground Control';
+  return `<div class="lcard up uface lane" data-upgrade="${id}"><div class="lstrip" style="${side}:5px"><div class="lb grn">${esc(bonus)}</div><div class="lb vio">${(FW.BOARD7||{}).up18||''}</div></div>
+    <div class="ltxt" style="${side==='left'?'right':'left'}:10px"><span class="ust">${id==='patch'?'UPGRADE · KEEP IN HAND':'UPGRADE · STAYS · '+esc(where)}</span><b>${esc(U.name)}</b><small>${esc(text)}</small></div>${costRow}</div>`;
+};
 function tile8(s, key, r){
   const b = ((FW.BOARD7||{}).spaces||{})[key] || {}, g = FW.BOARD8.spaces[key]; const c = g.color;
   const closed = s.flags && s.flags.closed && s.flags.closed[key];
@@ -295,16 +321,15 @@ function tile8(s, key, r){
   // a built action upgrade is a violet card lying over its room (design BoardISS8): same action, plus its bonus
   const ups = LANE_UPG[key] ? [] : (UPG_AT[key]||[]).filter(u=>s.upgrades.includes(u));
   const upgd = ups.length>0;
-  const UPB = {reactor:'Trades 2 cubes for 1', lab:'+1 space', plants:'+1 Food, +1 O a round', airlock:'Enter during a spacewalk', staffing:'+1 token for everyone', rocket:'Holds 25', efficiency:'Back to pad', recycler:'+1 Al a round'};
-  const merged = upgd && ar && ups.includes(ar[0]);   // the upgrade's own pile: one pill, not two
-  const upTag = upgd ? `<div class="upgtag" title="${ups.map(u=>esc(H().upg(u).name+": "+H().upg(u).text)).join(" / ")}">${(FW.BOARD7||{}).up||''}<span>${ups.map(u=>esc(UPB[u]||H().upg(u).name)).join(' · ')}${merged?` · <b>${ar[2]||0} here</b>`:''}</span></div>` : '';
+  const merged = false;
+  const upTag = upgd ? upAdds(ups) : '';
 
   const st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` + (D ? `;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${pad+8}px` : '');
   const edge = D ? `<svg class="dockedge" width="${r.w}" height="${r.h}" style="position:absolute;left:${r.x}px;top:${r.y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
     <div class="scn" style="left:${pad}px">${upgd&&g.sceneUp?g.sceneUp:g.scene}</div><div class="band" style="background:${upgd?'#7B61C9':c}"></div>
-    <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${upgd?'#7B61C9':c}">${b.icon||''}</span><span class="tname">${upgd?esc(H().upg(ups[0]).name):esc(b.name||key)}</span></div>
-    <div class="formula">${b.formula||''}</div>${upTag}${merged?'':accr}${extra}</div></div>
+    <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${upgd?'#7B61C9':c}">${b.icon||''}</span><span class="tname" ${upgd?`title="${ups.map(u=>esc(H().upg(u).name+': '+H().upg(u).text)).join(' / ')}"`:''}>${upgd?(ups.length>1?esc(b.name||key)+` <small class="upn">×${ups.length}</small>`:esc(H().upg(ups[0]).name)):esc(b.name||key)}</span></div>
+    <div class="formula">${upFormula(ups, b.formula)}</div>${upTag}${merged?'':accr}${extra}</div></div>
     <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>
     ${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>` + edge;
 }
@@ -327,7 +352,7 @@ function laneHTML(s, key){
   let cards = '';
   items.forEach((it,i)=>{ const x = left ? base - i*step : base + i*step;
     if(it.u){ const U = H().upg(it.u);
-      cards += laneCard(x, L.y, 2+i, ss, sd=>`<div class="lstrip" style="${sd}:5px"><div class="lb grn">${esc(UPG_BONUS[it.u]||'')}</div><div class="lb vio">${(FW.BOARD7||{}).up18||''}</div></div><div class="ltxt" style="${sd==='right'?'left':'right'}:10px"><span class="ust">UPGRADE · STAYS</span><b>${esc(U?U.name:it.u)}</b></div>`, 'up');
+      cards += `<div class="lplace" style="left:${x.toFixed(1)}px;top:${L.y}px;z-index:${2+i}">${FW.upgFace(s, it.u, ss)}</div>`;
     } else { const e = H().ev(it.id); const fx = Object.entries(e.fix||{}).flatMap(([k,v])=>Array(v).fill(k)).map(k=>cube(k,13)).join('');
       cards += `<div class="lcard ev" data-card="${it.id}" style="left:${x.toFixed(1)}px;top:${L.y}px;z-index:${2+i}"><div class="lstrip" style="${ss}:5px"><div class="lb loss">−${e.loss} ${word}</div><div class="lb fix">${fx}</div></div><div class="ltxt" style="${ss==='right'?'left':'right'}:10px"><b class="et">${esc(e.title)}</b></div></div>`; }
   });

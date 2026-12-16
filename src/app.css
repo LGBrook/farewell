@@ -792,3 +792,19 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .gcupg{display:inline-flex;align-self:flex-start;align-items:center;gap:5px;background:#7B61C9;border:1px solid #9B86E0;border-radius:7px;padding:3px 8px;font-size:11px;color:#fff;margin-top:4px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .gcupg small{color:#E4DCFF;font-size:10px}
 .gcs.gcupgd{box-shadow:0 0 0 2px #9B86E0}
+/* one upgrade card face, same in the market and on the board (Shawna, Dec 16) */
+.uface{position:relative!important;left:auto!important;top:auto!important;width:178px;height:127px;box-sizing:border-box;flex:none}
+.tile.t8.uface{transform:none;cursor:default}
+.tile.t8 .upadd,.uface .upadd{display:flex;flex-direction:column;gap:2px;align-self:flex-start;background:rgba(15,77,46,.55);border:1px solid rgba(155,240,176,.55);border-radius:6px;padding:1px 6px;max-width:162px;line-height:1.15}
+.uface .ufcost{position:absolute;right:6px;bottom:6px;display:flex;background:rgba(10,20,38,.82);border-radius:6px;padding:2px 3px}
+.uface .ufcost .cost{display:flex;gap:1px;flex-wrap:wrap;max-width:76px;justify-content:flex-end}
+.uface.lane .ltxt small{font-size:8.5px;line-height:1.2;color:#DCD3F7;font-weight:600}
+.uface.lane .ltxt{top:8px}
+.lplace{position:absolute;width:178px;height:127px}
+.uslot2 .uscale{position:absolute;left:0;top:0;width:178px;height:127px;transform:scale(.7472);transform-origin:0 0}
+.uslot2 .uscale .uface{box-shadow:0 3px 8px rgba(0,0,0,.45)}
+.tile.t8 .upadd,.uface .upadd{flex-direction:row;flex-wrap:wrap;padding:0 5px}
+.tile.t8 .upadd>span,.uface .upadd>span{gap:3px!important}
+.uface.lane .ltxt small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-height:31px}
+.uface.lane .ltxt{bottom:30px}
+.tile.t8 .tname .upn{background:#9B86E0;color:#fff;border-radius:5px;padding:0 4px;font-size:10px}

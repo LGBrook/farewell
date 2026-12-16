@@ -331,7 +331,7 @@ function gcPanel(s){
   // Real card sizes (Shawna, Dec 16): Ground Control is printed at 1.5 px/mm, so a poker card (63.5 x 88.9 mm) is 95 x 133 px.
   // Upgrade cards are landscape (they lie over the room they improve on the station), event/order cards portrait.
   const CW = 95, CHH = 133;
-  const ucard = id => { const u = H.upg(id); const art = ((FW.ART||{}).upgrades||{})[id]||''; return `<span class="ucard" title="${esc(u.name)}"><span class="uart">${art}</span><span class="uname">${esc(u.name)}</span></span>`; };
+  const ucard = id => { const u = H.upg(id); return `<span class="uscale" title="${esc(u.name)}">${FW.upgFace(s, id)}</span>`; };   // same card as where it lies once built
   const upgTray = `<button class="gcs tray7 upg7" id="b-upgs" style="left:50px;top:690px;width:${4*CHH+3*10+26}px;height:${CW+46}px"><span class="thead"><span class="ticon" style="background:#9B86E0">${(FW.BOARD7||{}).up18||''}</span><b>Upgrade market</b><small class="usub">face up, real card size · tap to see them</small></span><span class="orow urow">${[0,1,2,3].map(k=>{ const id = s.upgradeRow[k]; return `<span class="uslot2" style="width:${CHH}px;height:${CW}px">${id?ucard(id):'<small>empty</small>'}</span>`; }).join('')}</span></button>`;
   return `<div class="gc7">${zoomCtl('gc')}
     <div id="gcwrap"><div id="gcsizer"><div class="gcstage">

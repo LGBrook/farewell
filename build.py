@@ -96,6 +96,20 @@ def build_board8():
         c = groups[gof[k]]['color']
         sp[k] = {'color': c, 'scene': rooms.walk_top(c) if k == 'walk' else rooms.scene_real(k, c), 'group': gof[k]}
         sp[k]['sceneUp'] = rooms.walk_top('#7B61C9') if k == 'walk' else rooms.scene_real(k, '#7B61C9')   # built action upgrade card covering the room
+    # upgraded actions (the violet card over the room reprints the action as upgraded): Advanced Nuclear Reactor pays 2 cubes, not 3
+    # upgraded actions (Shawna, Dec 16): the violet card over a room reprints its action AS UPGRADED.
+    # 'set' = replaces the room's formula; 'add' = a bonus line printed under the (unchanged) action.
+    Wh = '#FFFFFF'; Gn = '#9BF0B0'
+    n_ = lambda t: f'<span style="font-size:10px;font-weight:800;color:{Gn};font-family:Inter,sans-serif;white-space:nowrap">{t}</span>'
+    upf = {
+        'reactor':  {'set': icons.row(icons.cube('?'), icons.cube('?'), icons.arrow(Wh), icons.cube('?'), icons.num('repeat', Wh))},
+        'lab':      {'set': icons.row(icons.arrow(Wh), icons.icon('flask', 18, Wh), icons.num('+1', Wh), n_('· one more space'))},
+        'plants':   {'set': icons.row(icons.arrow(Wh), icons.track('Food', '+3', Wh), n_('· ↻ +1 each round'))},
+        'airlock':  {'add': icons.row(n_('enter during spacewalks too'))},
+        'staffing': {'add': icons.row(n_('+1 token for everyone'))},
+        'rocket':   {'add': icons.row(icons.icon('rocket', 12, Gn), n_('holds 25'))},
+        'efficiency': {'add': icons.row(icons.icon('rocket', 12, Gn), n_('back to pad'))},
+    }
     PX = L['px_per_mm']; W, H = L['W'], L['H']
     # static background: stars, planet limb, spine, one beam per row, connector, main truss, 8 slim panels
     st = ''.join(f'<circle cx="{(i*137)%W}" cy="{(i*311)%H}" r="{0.8+(i%3)*0.4}" fill="#6F86AD"/>' for i in range(1, 90))
@@ -133,7 +147,7 @@ def build_board8():
           'cargoTop': R['cargo_top'] * PX, 'foodTop': R['food_top'] * PX, 'food': R['food_h'] * PX, 'art': ns3['rocket_piece_svg'](PX, True, True)}
     gl = [{'color': g['color'], 'icon': icons.icon(g['icon'], 13, '#FFFFFF'), 'text': g['label']} for g in groups.values()]
     data = {'W': W, 'H': H, 'card': L['card'], 'rooms': rooms_, 'lanes': L['lanes'], 'eva': L['eva_frame'], 'hatches': L['hatches'],
-            'tracks': L['tracks'], 'spaces': sp, 'bg': bg, 'dock': dock, 'rocket': rk, 'groups': gl,
+            'tracks': L['tracks'], 'spaces': sp, 'upf': upf, 'bg': bg, 'dock': dock, 'rocket': rk, 'groups': gl,
             'arrow': '<svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 9 H14 M10 3 L17 9 L10 15" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD8 = ' + json.dumps(data, ensure_ascii=False) + ';'
 
