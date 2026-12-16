@@ -23,7 +23,7 @@ function act(m){
   const res = FW.act(app.s, m);
   if(res.error){ toast(res.error, 'bad'); return false; }
   if(FW.net.on && m.player!=null && !FW.net.mySeats.includes(m.player)){ toast('That seat is played on another device.', 'bad'); return false; }
-  if(m.type==='flow') return commit(m, res);
+  if(m.type==='flow' || m.type==='alerts') return commit(m, res);
   // Shawna (Dec 16): your turn's moves stay on your screen until you press Confirm; Undo works until then (online too)
   const D = app.draft, pr0 = FW.prompt(app.s);
   if(!D && pr0.type==='turn' && m.player===pr0.player) app.draft = {seat:m.player, base:app.s, moves:[], states:[], ready:false, baseLen:FW.net.on?FW.net.applied.length:0};
@@ -43,7 +43,7 @@ function confirmTurn(){
   if(FW.net.on){
     const N = FW.net, idx0 = N.applied.length; app.sending = true; d.sendingAt = idx0;
     (async () => { for(let k=0;k<d.moves.length;k++){ const ok = await N.send(d.moves[k], idx0+k); if(!ok){ app.sending = false; app.draft = null; toast('Someone else moved first. The board is up to date now; try again.', 'bad'); app.s = N.state; render(); return; } }
-      app.sending = false; app.draft = null; if(N.state) app.s = N.state; render(); })();
+      app.sending = false; const before = d.base; app.draft = null; if(N.state) app.s = N.state; pingNext(d.states[d.states.length-1], before); render(); })();
     render(); return;
   }
   let prev = d.base;
@@ -60,7 +60,7 @@ function undoDraft(){
 function commit(m, res){
   if(FW.net.on){   // online: send the move; every device (this one too) applies it when the move list updates
     app.token = null; app.sending = true;
-    FW.net.send(m).then(ok=>{ app.sending = false; if(!ok) toast('Someone else moved first. The board is up to date now; try again.', 'bad'); });
+    FW.net.send(m).then(ok=>{ app.sending = false; if(!ok) toast('Someone else moved first. The board is up to date now; try again.', 'bad'); else if(m.type!=='alerts' && m.type!=='wish') pingNext(res.state, app.s); });
     return true;
   }
   const before = app.s.log.length;
@@ -209,6 +209,7 @@ function startGame(opts){
 
 // ---------- online: open a game, seats lobby ----------
 async function openOnline(code, showSeats){
+  rememberGame(code);
   document.body.className = 'setup-mode';
   $('#app').innerHTML = `<div class="setup"><header class="hero"><h1>FAREWELL</h1><p>Connecting to game ${esc(code)}…</p></header></div>`;
   try{
@@ -304,11 +305,16 @@ function gameShell(){
       <aside><div id="players"></div><details class="panel" id="logbox"><summary>Mission log</summary><div id="log"></div></details></aside></div>
     <div id="dock"></div></div>`;
 }
+// phases and rounds tracker: GC main screen, and also across the top of the window (Shawna, Dec 16)
+function phaseTrack(s){
+  const G = FW.GC7 || {icons:{}}; const goals = FW.DIFFICULTY[s.difficulty].goals; const evN = p => FW.eventsPerRound(s, p);
+  return [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${[1,2,3].map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span><span class="gl">goal <em>${FW.money(goals[p-1])}</em></span><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
+}
 function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
-  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
+  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(3,s.round)}">${phaseTrack(s)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
-   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}${FW.net.on&&FW.net.mySeats.length&&FW.PUSH&&FW.PUSH.worker?`<button class="ghost sm" id="b-alerts" title="Get a notification when it’s your turn">${s.pushEp&&FW.net.mySeats.every(i=>s.pushEp[i])&&(()=>{ try{ return localStorage.getItem('fw-alerts'); }catch(e){ return null; } })()?'Alerts on':'Turn alerts'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
@@ -355,7 +361,7 @@ function gcPanel(s){
     cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
   // events that hit the station each round: phase + difficulty shift (Normal 2/3/4)
   const evN = p => FW.eventsPerRound(s, p);
-  const ph = [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${[1,2,3].map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span>goal <em>${FW.money(goals[p-1])}</em><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
+  const ph = phaseTrack(s);
   const lights = [1,2,3].map(n=>`<span class="light ${s.rocket.pos===n?'on':''}"><b>${n}</b><small>${['VAB','Pad','Docked'][n-1]}</small></span>`).join('');
   // Rocket lane (design gc.py): Load tile with a nose cutout in its bottom edge -> rocket hangs there (spot 1)
   // -> straight path -> launch pad (spot 2) -> Launch words beyond the pad -> flight path off to the station.
@@ -450,6 +456,7 @@ function wireBoard(){
   });
   $$('[data-stack]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); const sys=el.dataset.stack; modal(`<h2>Ongoing ${sys==='solar'?'solar':sys==='o2'?'O₂':'H₂O'} events</h2><div class="cards">${s.stacks[sys].map(id=>FW.eventCard(id)).join('')}</div>`, {cls:'wide'}); });
   const b = id => $('#'+id);
+  const ba = b('b-alerts'); if(ba) ba.onclick = () => enableAlerts();
   const bc = b('b-chat'); if(bc) bc.onclick = () => toggleChat(); b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
   const bu = b('b-upgs'); if(bu) bu.onclick = () => { if(app.settings.upgHidden){ app.settings.upgHidden=false; save(); render(); } const u = $('#upgrades'); if(u) u.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block:'start'}); };
   const bo = b('b-orders'); if(bo) bo.onclick = () => modal(`<h2>Orders pile (face up)</h2><p>These cards become cubes on the rocket when loaded at Ground Control.</p><div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'sm'})).join('')||'<p>No orders yet.</p>'}</div>`, {cls:'wide'});
@@ -1233,6 +1240,35 @@ function wirePeek(){
   document.addEventListener('click', e=>{ if(swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } hidePeek(); }, true);
 }
 
+// ---------- turn alerts by Web Push (Shawna, Dec 16: chime on iPad while in another app, like Board Game Arena) ----------
+// iPad/iPhone: only for the site added to the Home Screen (iOS 16.4+). The device that makes a move pings whoever is up next.
+function pushReady(){ return !!(FW.PUSH && FW.PUSH.worker && FW.PUSH.vapid && 'serviceWorker' in navigator && 'PushManager' in window && globalThis.Notification); }
+function waitingOn(st){ const q = FW.prompt(st); if(q.type==='submit') return q.players||[]; return q.player!=null ? [q.player] : []; }
+function pingNext(after, before){
+  if(!FW.PUSH || !FW.PUSH.worker || !after || !after.pushEp) return;
+  const was = new Set(before ? waitingOn(before) : []);
+  waitingOn(after).filter(j=>!was.has(j) && !FW.net.mySeats.includes(j) && after.pushEp[j]).forEach(j=>{
+    fetch(FW.PUSH.worker, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({endpoint:after.pushEp[j]})}).catch(()=>{}); });
+}
+const b64uToBytes = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(r, c=>c.charCodeAt(0)); };
+async function enableAlerts(){
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if(ios && !standalone) return modal(`<h2>Turn alerts on iPad / iPhone</h2><ol><li>In Safari, tap the Share button, then <b>Add to Home Screen</b>.</li><li>Open Farewell from that new Home Screen icon and open your game.</li><li>Tap <b>Turn alerts</b> again and allow notifications.</li></ol><p class="fine">Apple only lets Home Screen web apps get alerts while you are in another app.</p>`);
+  if(!pushReady()) return toast('Turn alerts aren’t set up on this site yet.', 'bad');
+  try{
+    const perm = await Notification.requestPermission(); if(perm!=='granted') return toast('Notifications are blocked for this site. Allow them in Settings to get turn alerts.', 'bad');
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64uToBytes(FW.PUSH.vapid)});
+    FW.net.mySeats.forEach(i=>act({type:'alerts', player:i, ep:sub.endpoint}));
+    try{ localStorage.setItem('fw-alerts', '1'); }catch(e){}
+    toast('Turn alerts are on for this device. You’ll get a notification when it’s your turn.');
+  }catch(e){ toast('Could not turn on alerts: '+e.message, 'bad'); }
+}
+// remember the last online game so a notification tap (or Home Screen icon) can reopen it
+function rememberGame(code){ try{ localStorage.setItem('fw-lastgame', code); }catch(e){} }
+
 // ---------- background tabs (Shawna, Dec 16): chime + notification when it's your turn, clean catch-up on return ----------
 function bgNotify(s, pr, who){
   const p = s.players[who]; const txt = pr.type==='submit' ? 'Choose your event card.' : 'It’s your turn to place a token.';
@@ -1266,6 +1302,7 @@ FW.boot = function(){
   document.addEventListener('pointerdown', () => { if(FW.net.on && FW.net.mySeats.length) askNotify(); }, {passive:true});
   wirePeek(); wireSym();
   const g = (location.hash.match(/g=([A-Z0-9]{5})/i)||[])[1];
+  if(!g && /[?&]resume=1/.test(location.search)){ let last = null; try{ last = localStorage.getItem('fw-lastgame'); }catch(e){} if(last && FW.net.available()){ location.hash = 'g='+last; return openOnline(last, false); } }
   if(g && FW.net.available()) return openOnline(g.toUpperCase(), false);
   setupScreen();
 };

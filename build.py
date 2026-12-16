@@ -198,12 +198,18 @@ def main():
     subprocess.run(['npx', 'esbuild', 'net/firebase-entry.js', '--bundle', '--minify', '--format=iife', '--outfile=dist/fb.js', '--log-level=warning'], cwd=ROOT, check=True)
     cfg = ROOT / 'net' / 'firebase-config.json'
     js.insert(0, 'globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = ' + (cfg.read_text().strip() if cfg.exists() else 'null') + ';')
+    pcfg = ROOT / 'net' / 'push-config.json'   # turn alerts: {"worker": "https://...workers.dev", "vapid": "<public key>"}
+    js.insert(0, 'globalThis.FW = globalThis.FW || {}; FW.PUSH = ' + (pcfg.read_text().strip() if pcfg.exists() else 'null') + ';')
+    import shutil
+    for f in ('sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'):
+        if (ROOT / 'pwa' / f).exists(): shutil.copy(ROOT / 'pwa' / f, ROOT / 'dist' / f)
     js.insert(0, 'globalThis.FW = globalThis.FW || {}; FW.BUILD = %r;' % datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC'))
     css = (ROOT / 'src/app.css').read_text()
     body = '\n;\n'.join(js).replace('</script', '<\\/script')
     html = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Farewell"><meta name="theme-color" content="#0B1A33">
 <title>Farewell prototype</title>
 <meta name="claude:search" content="A playable prototype of Farewell, a semi-cooperative worker-placement board game about an animal crew keeping a space station alive. Players pass one device, submit secret event cards, place tokens on an ISS-style board, ship cubes by rocket and build upgrades. Dark space-themed board with illustrated cards; includes rule switches, difficulty levels and a guided tour.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -361,6 +361,12 @@ FW.prompt = function(s){
 function apply(s, m){
   if(s.over) return 'The game is over.';
   // queued prompts first
+  if(m.type==='alerts'){   // turn alerts: where to ping this seat's device (Web Push endpoint); no effect on play
+    if(!s.players[m.player]) return 'No such seat.';
+    s.pushEp = s.pushEp || {}; const ep = String(m.ep||'').slice(0, 800);
+    if(ep && !/^https:\/\//.test(ep)) return 'Bad address.';
+    if(ep) s.pushEp[m.player] = ep; else delete s.pushEp[m.player]; return null;
+  }
   if(m.type==='flow'){   // switch an older game to the one-window spacewalk (only between spacewalks)
     if(s.walk || s.queue.some(q=>/^walk/.test(q.type))) return 'A spacewalk is still going on.';
     s.walkV = 2; return null;
