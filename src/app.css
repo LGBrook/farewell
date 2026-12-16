@@ -777,3 +777,8 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .oslot2 .ocard .card{zoom:.3167;pointer-events:none}
 .oslot2 .ocount{position:absolute;right:-8px;top:-8px;z-index:2;min-width:24px;height:24px;border-radius:12px;background:var(--gold);color:#1B1500;font-size:13px;display:flex;align-items:center;justify-content:center}
 .oslot2{margin-right:14px}
+
+.tile.t8 .accr{display:inline-flex;align-self:flex-start;align-items:center;gap:3px;background:rgba(255,214,107,.14);border:1px solid rgba(255,214,107,.6);border-radius:999px;padding:1px 7px 1px 4px;font-size:9.5px;font-weight:700;color:#FFE7A3;white-space:nowrap}
+.tile.t8 .accr .cyc{font-size:12px;line-height:1;color:var(--gold)}
+.tile.t8 .accr b{margin-left:3px;color:#fff;background:rgba(10,20,38,.7);border-radius:6px;padding:0 4px}
+.tile.t8 .accr svg{display:block}

@@ -285,7 +285,11 @@ function tile8(s, key, r){
   const closed = s.flags && s.flags.closed && s.flags.closed[key];
   const now = `${s.phase}.${s.round}`;
   const extra = key==='airlock' && s.airlock.length ? `<div class="inside">${s.airlock.some(a=>a.since!==now)?'Ready to spacewalk':'Spacewalk next round'}</div>` : '';
-  const acc = key==='o2' && s.accrue.o2 ? ` +${s.accrue.o2}C waiting` : key==='kitchen' && s.accrue.kitchen.O ? ` +${s.accrue.kitchen.O}O waiting` : key==='walk' && s.accrue.walk ? ` +${s.accrue.walk}H waiting` : key==='supply' && s.accrue.supply ? ` +${s.accrue.supply}Al waiting` : key==='camera' ? ` ${s.camera} Publicity here` : '';
+  // things that pile up on a room every round get a clear "each round" chip (Shawna, Dec 16: Video Camera)
+  const ACCR = {camera:['camera','P',s.camera], o2:['scrubbers','C',s.accrue.o2], kitchen:['plants','O',s.accrue.kitchen.O], walk:['wind','H',s.accrue.walk], supply:['recycler','Al',s.accrue.supply]}[key];
+  const ar = ACCR && (ACCR[0]==='camera' || s.upgrades.includes(ACCR[0])) ? ACCR : null;
+  const acc = '';
+  const accr = ar ? `<div class="accr" title="+1 ${ar[1]==='P'?'Publicity':ar[1]} collects here at the end of every round; whoever takes this room takes them all"><span class="cyc" aria-hidden="true">↻</span><span>+1</span>${ar[1]==='P'?token('P',14):cube(ar[1],14)}<span>each round</span><b>${ar[2]||0} here</b></div>` : '';
   const expOff = key==='capsule' && s.rules && s.rules.C2;
   const D = key==='supply' && FW.BOARD8.dock; const pad = D ? D.padL : 0;
   const upgd = !LANE_UPG[key] && (UPG_AT[key]||[]).some(u=>s.upgrades.includes(u));
@@ -294,7 +298,7 @@ function tile8(s, key, r){
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
     <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c}"></div>
     <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon||''}</span><span class="tname">${esc(b.name||key)}</span></div>
-    <div class="formula">${b.formula||''}</div>${acc?`<b class="acc">${acc}</b>`:''}${extra}</div></div>
+    <div class="formula">${b.formula||''}</div>${accr}${extra}</div></div>
     <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>
     ${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>` + edge;
 }
