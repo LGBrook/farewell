@@ -228,8 +228,8 @@ function timeline(s){
 function rocketSmall(){ return `<svg width="26" height="49" viewBox="0 0 26 50" aria-label="Rocket"><path d="M13 1 Q22 10 22 22 L22 38 L4 38 L4 22 Q4 10 13 1 Z" fill="#F4F1EA"/><path d="M4 30 L0 44 L4 40 Z M22 30 L26 44 L22 40 Z" fill="#F08A3C"/><rect x="8" y="17" width="10" height="12" rx="2" fill="#1E2A44"/><path d="M9 38 L13 49 L17 38 Z" fill="#FFB45C"/></svg>`; }
 FW.rocketSmallSVG = () => rocketSmall();
 // The movable rocket piece (design icons.ROCKET, real size at 2 px/mm): nose up, 4x5 cargo slots, food well.
-function rocketPiece(s, cls=''){
-  const R = (FW.BOARD7||{}).rocket; if(!R) return '';
+function rocketPiece(s, cls='', RR){
+  const R = RR || (FW.BOARD7||{}).rocket; if(!R) return '';
   const cubes = []; FW.RES.forEach(r=>{ for(let k=0;k<(s.rocket.cargo[r]||0);k++) cubes.push(r); });
   const x0 = R.W/2 - 2*R.slot;
   let slots = '';
@@ -252,7 +252,8 @@ function hatch(s, n, x, y){
   const open = s.holes[n]; const occ = H().occupants(s,'hole'+n);
   if(!open) return `<div class="hatch closed" style="left:${x}px;top:${y}px" title="Hole ${n} (sealed)">${n}</div>`;
   const h = FW.HOLES[n];
-  return `<div class="hatch open space" data-space="hole${n}" style="left:${x-36}px;top:${y-34}px"><span class="bk">BREACH ${n}</span><b>−${h.loss} O₂</b><span class="every">every round</span><span class="fx">Fix ${Object.entries(h.cost).map(([k,v])=>v+' '+k).join(' + ')}</span>${occ.length?'<div class="hocc">patched</div>':''}</div>`;
+  const dy = FW.BOARD8 ? ({1:-40,2:-40,3:-66,4:18})[n] : -34;   // keep the breach box off room names
+  return `<div class="hatch open space" data-space="hole${n}" style="left:${x-36}px;top:${y+dy}px"><span class="bk">BREACH ${n}</span><b>−${h.loss} O₂</b><span class="every">every round</span><span class="fx">Fix ${Object.entries(h.cost).map(([k,v])=>v+' '+k).join(' + ')}</span>${occ.length?'<div class="hocc">patched</div>':''}</div>`;
 }
 function boardLegend(s){
   const B = FW.BOARD7; if(!B) return '';
@@ -260,7 +261,7 @@ function boardLegend(s){
   return `<div class="b7legend" data-nosym><div class="lg-p">${B.purposes.map(p=>`<span><i style="background:${p.color}"></i>${esc(p.text)}</span>`).join('')}</div>
     <div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
 }
-FW.boardHTML = function(s){
+FW.boardHTML7 = function(s){
   let tiles = '';
   for(const [k,v] of Object.entries(LAYOUT)){ if(k==='capsule' && s.rules && s.rules.C2) continue;   // Crew Capsule + Brig only with the Alien expansion
     tiles += tile(s, k, v[0], v[1], v[2], v[3]); }
@@ -274,6 +275,100 @@ FW.boardHTML = function(s){
     <div class="lost" style="left:1160px;top:905px"><div>Dead<b>${dead}</b></div><div>Sent home<b>${home}</b></div></div>
   </div>`;
 };
+
+// ---------- Station board BoardISS8 (Shawna picked it Dec 16): every room is one card, colored by what it gives ----------
+const LANE_UPG = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind']};
+const UPG_BONUS = {o2reg:'+2 O₂', h2oreg:'+2 H₂O', solar:'+3 Power', scrubbers:'+1 C', wind:'+1 H'};
+const LANE_OF = {o2:['o2','O₂'], h2o:['h2o','H₂O'], walk:['solar','Power']};
+function tile8(s, key, r){
+  const b = ((FW.BOARD7||{}).spaces||{})[key] || {}, g = FW.BOARD8.spaces[key]; const c = g.color;
+  const closed = s.flags && s.flags.closed && s.flags.closed[key];
+  const now = `${s.phase}.${s.round}`;
+  const extra = key==='airlock' && s.airlock.length ? `<div class="inside">${s.airlock.some(a=>a.since!==now)?'Ready to spacewalk':'Spacewalk next round'}</div>` : '';
+  const acc = key==='o2' && s.accrue.o2 ? ` +${s.accrue.o2}C waiting` : key==='kitchen' && s.accrue.kitchen.O ? ` +${s.accrue.kitchen.O}O waiting` : key==='walk' && s.accrue.walk ? ` +${s.accrue.walk}H waiting` : key==='supply' && s.accrue.supply ? ` +${s.accrue.supply}Al waiting` : key==='camera' ? ` ${s.camera} Publicity here` : '';
+  const expOff = key==='capsule' && s.rules && s.rules.C2;
+  const D = key==='supply' && FW.BOARD8.dock; const pad = D ? D.padL : 0;
+  const upgd = !LANE_UPG[key] && (UPG_AT[key]||[]).some(u=>s.upgrades.includes(u));
+  const st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` + (D ? `;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${pad+8}px` : '');
+  const edge = D ? `<svg class="dockedge" width="${r.w}" height="${r.h}" style="position:absolute;left:${r.x}px;top:${r.y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
+  return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
+    <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c};margin-left:${pad}px"></div>
+    <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon||''}</span><span class="tname">${esc(b.name||key)}</span></div>
+    <div class="formula">${b.formula||''}</div>${acc?`<b class="acc">${acc}</b>`:''}${extra}</div></div>
+    <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>
+    ${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>` + edge;
+}
+function laneCard(x, y, z, strip, inner, cls){
+  return `<div class="lcard ${cls}" style="left:${x.toFixed(1)}px;top:${y}px;z-index:${z}">${inner(strip)}</div>`;
+}
+function laneHTML(s, key){
+  const B8 = FW.BOARD8, L = B8.lanes[key], r = B8.rooms[key], [sk, word] = LANE_OF[key];
+  const left = L.dir==='left', col = L.color, CW = L.w, CH = L.h;
+  const ups = (LANE_UPG[key]||[]).filter(u=>s.upgrades.includes(u));
+  const items = ups.map(u=>({u})).concat(s.stacks[sk].map(id=>({id})));
+  const n = items.length, avail = left ? L.first_x - 190 : (B8.W - 6) - (L.first_x + CW);
+  const step = n>1 ? Math.min(L.step, avail/(n-1)) : L.step;
+  const base = L.first_x, ss = left ? 'right' : 'left', far = left ? 'left' : 'right', near = left ? 'right' : 'left';
+  const tx = left ? base + CW - L.length : base;
+  let out = `<div class="lanebed" style="left:${tx}px;top:${L.y}px;width:${L.length}px;height:${CH}px;border-color:${col};border-${far}:none;border-top-${near}-radius:8px;border-bottom-${near}-radius:8px;-webkit-mask-image:linear-gradient(to ${far},#000 0,#000 37%,transparent 100%);mask-image:linear-gradient(to ${far},#000 0,#000 37%,transparent 100%)"></div>`;
+  for(let i=0;i<3;i++){ const cx = left ? base-26-i*22 : base+CW+8+i*22; out += `<div class="chev" style="left:${cx}px;top:${L.y+CH/2-20}px;color:${col};opacity:${(0.8-0.25*i).toFixed(2)}">${left?'‹':'›'}</div>`; }
+  const jx = left ? r.x-10 : r.x+r.w;
+  out += `<div class="plug" style="left:${jx}px;top:${r.y+r.h/2-14}px;background:${col}"></div>`;
+  let cards = '';
+  items.forEach((it,i)=>{ const x = left ? base - i*step : base + i*step;
+    if(it.u){ const U = H().upg(it.u);
+      cards += laneCard(x, L.y, 2+i, ss, sd=>`<div class="lstrip" style="${sd}:5px"><div class="lb grn">${esc(UPG_BONUS[it.u]||'')}</div><div class="lb vio">${(FW.BOARD7||{}).up18||''}</div></div><div class="ltxt" style="${sd==='right'?'left':'right'}:10px"><span class="ust">UPGRADE · STAYS</span><b>${esc(U?U.name:it.u)}</b></div>`, 'up');
+    } else { const e = H().ev(it.id); const fx = Object.entries(e.fix||{}).flatMap(([k,v])=>Array(v).fill(k)).map(k=>cube(k,13)).join('');
+      cards += `<div class="lcard ev" data-card="${it.id}" style="left:${x.toFixed(1)}px;top:${L.y}px;z-index:${2+i}"><div class="lstrip" style="${ss}:5px"><div class="lb loss">−${e.loss} ${word}</div><div class="lb fix">${fx}</div></div><div class="ltxt" style="${ss==='right'?'left':'right'}:10px"><b class="et">${esc(e.title)}</b></div></div>`; }
+  });
+  const loss = H().trackLoss(s, sk==='solar'?'power':sk);
+  const tag = s.stacks[sk].length ? `<div class="lanetag" style="${left?`left:${base}px;text-align:right`:`left:${base}px`};top:${L.y+CH+5}px;width:${CW}px;color:${col}">${s.stacks[sk].length} ongoing · −${loss} ${word} each round</div>` : '';
+  return `<div class="lane8" ${s.stacks[sk].length?`data-stack="${sk}" title="Tap to see the ongoing events"`:''}>${out}${cards}</div>${tag}`;
+}
+function moduleFrame(key){
+  const r = FW.BOARD8.rooms[key], col = FW.BOARD8.lanes[key].color;
+  return `<div class="mframe" style="left:${r.x-8}px;top:${r.y-8}px;width:${r.w+16}px;height:${r.h+16}px;border-color:${col}"></div>`;
+}
+function pads8(s){
+  const B8 = FW.BOARD8, D = B8.dock, R = B8.rocket, r = B8.rooms.supply; if(!D || !R) return '';
+  const tx = r.x + D.L, ty = r.y + r.h/2, tail = tx - R.H;
+  const fly = `<svg width="${B8.W}" height="${B8.H}" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><path d="M0 ${(ty-50).toFixed(0)} C${(tail*0.45).toFixed(0)} ${(ty-50).toFixed(0)}, ${(tail-60).toFixed(0)} ${ty.toFixed(0)}, ${(tail-10).toFixed(0)} ${ty.toFixed(0)}" fill="none" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${(tail-18).toFixed(0)} ${(ty-6).toFixed(0)} L${(tail-6).toFixed(0)} ${ty.toFixed(0)} L${(tail-18).toFixed(0)} ${(ty+6).toFixed(0)} Z" fill="#6B97F7"/></svg><div class="flylabel" style="left:14px;top:${(ty-34).toFixed(0)}px;width:170px">FROM GROUND CONTROL<br>LAUNCH PAD</div>`;
+  if(s.rocket.pos===3) return fly + `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s,'',R)}</div>`;
+  return fly + `<div class="rspot" data-rocket-spot="3" style="left:${(tx-R.H).toFixed(1)}px;top:${(ty-R.W/2).toFixed(1)}px">${D.slot}</div>`;
+}
+function legend8(s){
+  const B = FW.BOARD7, B8 = FW.BOARD8; if(!B) return '';
+  const alien = s && s.rules && !s.rules.C2;
+  return `<div class="b8legend" data-nosym><div class="lg-g"><span class="lgh">ROOMS BY WHAT THEY GIVE</span>${B8.groups.map(g=>`<span><i style="background:${g.color}">${g.icon}</i>${esc(g.text)}</span>`).join('')}</div></div>
+    <div class="b8legend icons" data-nosym><div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
+}
+FW.boardHTML = function(s){
+  const B8 = FW.BOARD8; if(!B8) return FW.boardHTML7(s);
+  const R = B8.rooms, alien = s.rules && !s.rules.C2;
+  let rooms = '';
+  for(const k of Object.keys(R)){ if(k==='airlock'||k==='walk'||k==='o2'||k==='h2o') continue; rooms += tile8(s, k, R[k]); }
+  if(alien) rooms += tile8(s, 'capsule', {x:1126, y:643, w:R.lab.w, h:R.lab.h});
+  const E = B8.eva, A = R.airlock, Wk = R.walk;
+  const eva = `<div class="eva" style="left:${E.x}px;top:${E.y}px;width:${E.w}px;height:${E.h}px;background:${E.fill};border-color:${E.color}"></div>`
+    + moduleFrame('walk') + `<div class="eva line" style="left:${E.x}px;top:${E.y}px;width:${E.w}px;height:${E.h}px;border-color:${E.color}"></div>`
+    + tile8(s,'airlock',A) + tile8(s,'walk',Wk)
+    + `<div class="evarrow" style="left:${A.x+A.w-4}px;top:${A.y+A.h/2-16}px;width:${Wk.x-A.x-A.w+8}px">${B8.arrow}</div>`
+    + `<div class="evacap" style="left:${A.x}px;top:${A.y+A.h+10}px;width:${Wk.x+Wk.w-A.x}px">Airlock this round → Space Walk next round</div>`;
+  const brig = s.brig ? `<div class="brig" style="left:1126px;top:778px">Brig: ${meeple(FW.COLORS.find(c=>c.id===s.players[s.brig.player].color).hex,18)} ${esc(s.players[s.brig.player].name)}</div>` : '';
+  const dead = s.players.reduce((a,p)=>a+p.dead,0), home = s.players.reduce((a,p)=>a+p.sentHome,0);
+  const hs = B8.hatches;
+  return `<div class="board b8" style="width:${B8.W}px;height:${B8.H}px">${B8.bg}
+    <div class="brand8" style="left:${R.comm.x}px">FAREWELL <small>Space station</small></div>
+    ${tracks(s)}
+    ${laneHTML(s,'o2')}${laneHTML(s,'h2o')}${laneHTML(s,'walk')}
+    ${moduleFrame('o2')}${moduleFrame('h2o')}${tile8(s,'o2',R.o2)}${tile8(s,'h2o',R.h2o)}
+    ${eva}${rooms}${pads8(s)}
+    ${[1,2,3,4].map(n=>hatch(s,n,hs[n][0],hs[n][1])).join('')}${brig}
+    ${legend8(s)}
+    <div class="lost" style="left:${B8.W-20-208}px;top:${B8.H-18-64}px"><div>Dead<b>${dead}</b></div><div>Sent home<b>${home}</b></div></div>
+  </div>`;
+};
+FW.boardSize = () => FW.BOARD8 ? [FW.BOARD8.W, FW.BOARD8.H] : [1400, 1000];
 
 // ---------- rocket piece (RocketPiece2) ----------
 FW.rocketHTML = function(s){

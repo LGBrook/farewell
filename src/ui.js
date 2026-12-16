@@ -352,8 +352,9 @@ window.addEventListener('resize', ()=>{ if(app.s) fitGC(); });
 // ---------- board scaling and wiring ----------
 function fitBoard(){
   const wrap = $('#boardwrap'), sc = $('#boardwrap .scaler'); if(!wrap||!sc) return;
-  const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/1400, w<700 ? 0.5 : 0)) * zoomOf('board');
-  sc.style.transform = `scale(${k})`; wrap.style.height = (1000*k)+'px'; sc.parentElement.classList.toggle('pan', 1400*k > w+1); const sz = $('#boardsizer'); if(sz) sz.style.width = (1400*k)+'px';
+  const [BW, BH] = FW.boardSize ? FW.boardSize() : [1400, 1000];
+  const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/BW, w<700 ? 0.5 : 0)) * zoomOf('board');
+  sc.style.transform = `scale(${k})`; wrap.style.height = (BH*k)+'px'; sc.parentElement.classList.toggle('pan', BW*k > w+1); const sz = $('#boardsizer'); if(sz) sz.style.width = (BW*k)+'px';
 }
 window.addEventListener('resize', ()=>{ if(app.s){ fitBoard(); syncLayer(); } });
 function wireBoard(){
@@ -688,7 +689,7 @@ FW.gameRecord = gameRecord;
 
 // ---------- reveal, end, rules, help, menu ----------
 // Submitted event cards land face down on the station, then all flip together once collected.
-const PILE = {x:700, y:395};          // centre of the station (on the truss), board coordinates
+const PILE = FW.BOARD8 ? {x:800, y:419} : {x:700, y:395};          // centre of the station (on the truss), board coordinates
 function pileCard(i, n, cls, extra=''){
   const off = (i-(n-1)/2)*26, rot = (i-(n-1)/2)*5;
   return `<div class="scard ${cls}" style="left:${PILE.x-55+off}px;top:${PILE.y-77}px;--r:${rot}deg${extra}">${FW.cardBack()}</div>`;
@@ -713,7 +714,7 @@ function revealOnBoard(s){
   const subs = Object.values(s.submissions).filter(x=>x).length;
   const P = subs + 1, n = shown.length;            // pool = submissions + 1 from the deck
   const W = 240, Hh = 336, gap = 18;
-  const rowX = i => 700 - (n*W + (n-1)*gap)/2 + i*(W+gap);
+  const rowX = i => PILE.x - (n*W + (n-1)*gap)/2 + i*(W+gap);
   const lay = document.createElement('div'); lay.id = 'evlayer';
   // pool cards: first n become the revealed events, the rest go to the discard face down
   const cards = [];
@@ -724,14 +725,14 @@ function revealOnBoard(s){
   lay.innerHTML = `<div class="evstage"><div class="evdim"></div>
     <div class="evtitle"><b>Events this round</b><span id="evcap">${subs} card${subs===1?'':'s'} collected, plus 1 from the deck</span></div>
     ${cards.join('')}
-    <div class="evdeck" style="left:1180px;top:${PILE.y-77}px">${FW.cardBack()}<small>Event deck</small></div>
+    <div class="evdeck" style="left:${PILE.x+480}px;top:${PILE.y-77}px">${FW.cardBack()}<small>Event deck</small></div>
     <div class="evdisc" style="left:70px;top:${PILE.y-77}px"><small>Discard</small></div>
     <div class="evbtns"><button class="ghost" id="ev-skip">Skip</button><button class="primary" id="ev-go" hidden>Continue</button></div></div>`;
   host.appendChild(lay); syncLayer();
   const els = [...lay.querySelectorAll('.rcard')];
   const place = (el, x, y, r=0, sc=1) => { el.style.transform = `translate(${x}px,${y}px) rotate(${r}deg) scale(${sc})`; };
   const S = 110/W; const mid = (el, cx, cy, r=0) => place(el, cx-W/2, cy-Hh/2, r, S);   // small card centred on a point
-  const DECK = 1235, DISC = 125;
+  const DECK = PILE.x+535, DISC = 125;
   // start: submissions in the pile on the station, deck card on the deck
   els.forEach((el,i)=>{ const off=(i-(subs-1)/2)*26; if(i<subs) mid(el, PILE.x+off, PILE.y, (i-(subs-1)/2)*5); else mid(el, DECK, PILE.y); });
   const T = [];

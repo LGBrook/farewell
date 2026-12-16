@@ -81,6 +81,61 @@ def build_board7():
     data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk, 'up': up_icon, 'upBuilt': up_icon_built, 'up18': icons.icon('gear', 18, '#FFFFFF'), 'sym': {k: icons.tsym(t, 16) for k, t in (('H₂O', 'H₂O'), ('O₂', 'O₂'), ('Power', 'Power'), ('Food', 'Food'))}}
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD7 = ' + json.dumps(data, ensure_ascii=False) + ';'
 
+def build_board8():
+    """Chosen station board (Shawna, Dec 16): BoardISS8 from app/design/iss8.py via board8-layout.json.
+    Every room is one landscape card (178x127 at 2 px/mm) coloured by what it gives; ongoing events lie in lanes."""
+    import sys, json as _j
+    sys.path.insert(0, str(ART.parent))
+    import icons, rooms
+    L = _j.loads((ART.parent / 'board8-layout.json').read_text())
+    KEY = {'cabin1': 'cabin2', 'cabin2': 'cabin4'}          # iss8 slot names -> engine / icons.A keys
+    rooms_ = {KEY.get(k, k): v for k, v in L['rooms'].items()}
+    gof = L['group_of']; groups = L['groups']
+    sp = {}
+    for k in list(rooms_) + ['capsule']:
+        c = groups[gof[k]]['color']
+        sp[k] = {'color': c, 'scene': rooms.walk_top(c) if k == 'walk' else rooms.scene_real(k, c), 'group': gof[k]}
+    PX = L['px_per_mm']; W, H = L['W'], L['H']
+    # static background: stars, planet limb, spine, one beam per row, connector, main truss, 8 slim panels
+    st = ''.join(f'<circle cx="{(i*137)%W}" cy="{(i*311)%H}" r="{0.8+(i%3)*0.4}" fill="#6F86AD"/>' for i in range(1, 90))
+    def lat(x1, y1, x2, y2, w=24):
+        if y1 == y2:
+            n = int(abs(x2-x1)//w); x = min(x1, x2)
+            z = ''.join(f'<line x1="{x+i*w}" y1="{y1-w/2}" x2="{x+i*w+w}" y2="{y1+w/2}" stroke="#4E5F7E" stroke-width="1.5"/>' for i in range(n))
+            return f'<rect x="{x}" y="{y1-w/2}" width="{abs(x2-x1)}" height="{w}" rx="4" fill="#33435F"/>{z}'
+        n = int(abs(y2-y1)//w); y = min(y1, y2)
+        z = ''.join(f'<line x1="{x1-w/2}" y1="{y+i*w}" x2="{x1+w/2}" y2="{y+i*w+w}" stroke="#4E5F7E" stroke-width="1.5"/>' for i in range(n))
+        return f'<rect x="{x1-w/2}" y="{y}" width="{w}" height="{abs(y2-y1)}" rx="4" fill="#33435F"/>{z}'
+    def wing(x, y, w, h):
+        l = ''.join(f'<line x1="{x}" y1="{y+i*h/8:.1f}" x2="{x+w}" y2="{y+i*h/8:.1f}" stroke="#3E5F94" stroke-width="1"/>' for i in range(1, 8))
+        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="#1D3A66"/>{l}<line x1="{x+w/2}" y1="{y}" x2="{x+w/2}" y2="{y+h}" stroke="#3E5F94" stroke-width="1"/>'
+    T = L['truss']; S = L['spine']; C = L['connector']
+    bg = (f'<svg class="bg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" aria-hidden="true">{st}'
+          f'<circle cx="{W/2}" cy="{H+1420}" r="1520" fill="#0F2A4A"/><circle cx="{W/2}" cy="{H+1420}" r="1520" fill="none" stroke="#2E6DB0" stroke-width="3" opacity="0.7"/>'
+          f'<rect x="{S["x"]}" y="{S["y"]}" width="{S["w"]}" height="{S["h"]}" rx="24" fill="#26385A"/>'
+          + ''.join(lat(b['x1'], b['y'], b['x2'], b['y'], b['w']) for b in L['beams'])
+          + lat(C['x'], C['y1'], C['x'], C['y2'], C['w'])
+          + f'<rect x="{T["x"]}" y="{T["y"]}" width="{T["w"]}" height="{T["h"]}" rx="5" fill="#3A4A66"/>'
+          + ''.join(f'<line x1="{T["x"]+i*26}" y1="{T["y"]}" x2="{T["x"]+26+i*26}" y2="{T["y"]+T["h"]}" stroke="#4E5F7E" stroke-width="1.5"/>' for i in range(int(T['w']//26)))
+          + ''.join(wing(p['x'], p['y'], p['w'], p['h']) for p in L['panels']) + '</svg>')
+    R = icons.ROCKET; half = R['half'] * PX
+    sup = rooms_['supply']
+    dock = {'d': icons.notch_outline(sup['w'], sup['h'], half, 'left'), 'L': sup['nose_len'], 'padL': sup['card_x'] - sup['x'],
+            'slot': icons.rocket_slot_svg(PX, '3', sub='DOCKED', rot=90)}
+    W_, H_ = R['width'] * PX, R['height'] * PX
+    import ast
+    src3 = (ART.parent / 'rocket3.py').read_text()
+    fn = next(n for n in ast.parse(src3).body if isinstance(n, ast.FunctionDef) and n.name == 'rocket_piece_svg')
+    ns3 = {'R': R, 'rocket_d': icons.rocket_d, 'U_MM': icons.U_MM, 'tsym': icons.tsym}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), 'rocket3', 'exec'), ns3)
+    rk = {'k': PX, 'W': W_, 'H': H_, 'slot': R['slot'] * PX, 'cube': R['cube'] * PX, 'cols': R['cols'], 'rows': R['rows'],
+          'cargoTop': R['cargo_top'] * PX, 'foodTop': R['food_top'] * PX, 'food': R['food_h'] * PX, 'art': ns3['rocket_piece_svg'](PX, True, True)}
+    gl = [{'color': g['color'], 'icon': icons.icon(g['icon'], 13, '#FFFFFF'), 'text': g['label']} for g in groups.values()]
+    data = {'W': W, 'H': H, 'card': L['card'], 'rooms': rooms_, 'lanes': L['lanes'], 'eva': L['eva_frame'], 'hatches': L['hatches'],
+            'tracks': L['tracks'], 'spaces': sp, 'bg': bg, 'dock': dock, 'rocket': rk, 'groups': gl,
+            'arrow': '<svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 9 H14 M10 3 L17 9 L10 15" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+    return 'globalThis.FW = globalThis.FW || {}; FW.BOARD8 = ' + json.dumps(data, ensure_ascii=False) + ';'
+
 def build_gc7():
     """Chosen Ground Control console (GCConsole2): tile scenes, icons, formulas, notes from app/design/gc.py."""
     import sys
@@ -119,6 +174,7 @@ def main():
     js.insert(1, build_art())
     js.insert(2, build_board7())
     js.insert(3, build_gc7())
+    js.insert(4, build_board8())
     mp = json.loads((ART.parent / 'meeples.json').read_text())
     js.insert(4, 'globalThis.FW = globalThis.FW || {}; FW.MEEPLES = ' + json.dumps(mp) + ';')
     import datetime, subprocess
