@@ -521,7 +521,7 @@ function renderDock(s, pr, who){
     const kinds = [['astro','Astronauts',r.astro,u.astro],['gc','Ground Control',r.gc,u.gc],['robot','Robot',r.robot,u.robot],['air','In the Airlock',r.air,0]].filter(k=>k[2]+k[3]>0);
     const live = kinds.filter(k=>k[2]>0).map(k=>k[0]);
     if(!app.token || !live.includes(app.token)) app.token = live[0]||null;
-    const icon = (k, on) => k==='gc' ? FW.gcToken(col, 20, p.name) : k==='robot' ? FW.robotIcon(18) : k==='air' ? `<span class="airtok">${FW.meeple(col,18,p.name)}</span>` : FW.meeple(col, 20, p.name);
+    const icon = (k, on) => k==='gc' ? FW.gcToken(col, 20, p.name) : k==='robot' ? FW.robotIcon(22) : k==='air' ? `<span class="airtok">${FW.meeple(col,18,p.name)}</span>` : FW.meeple(col, 20, p.name);
     const groups = kinds.map(([k,lab,left,used])=>`<button class="tokgrp ${app.token===k?'on':''} ${left?'':'spent'}" data-tok="${k}" ${left?'':'disabled'} title="${lab}: ${left} left${used?`, ${used} used`:''}">
       <span class="tkicons">${Array.from({length:left},()=>`<span class="tki">${icon(k)}</span>`).join('')}${Array.from({length:used},()=>`<span class="tki used">${icon(k)}</span>`).join('')}</span><small>${lab} · ${left} left</small></button>`).join('');
     d.innerHTML = `<div class="dock-head"><b style="color:${col}">${esc(p.name)}’s turn</b><small>Pick a token, then tap a glowing space. Hover a dark space to see why it is closed.</small>${mine}</div>

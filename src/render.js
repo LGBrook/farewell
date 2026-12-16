@@ -154,19 +154,33 @@ ${arr(205,300,70,195)}${arr(290,300,70,195)}${arr(205,541,70,195)}${arr(290,541,
 function slotHTML(s, sp, kindColor){
   if(sp==='rec'){
     const occ = H().occupants(s, 'rec');
-    return `<div class="recoval" style="border-color:${kindColor}">${occ.length?occ.map(o=>{ const p=s.players[o.player]; return o.kind==='robot'?robotIcon(18):meeple(FW.COLORS.find(c=>c.id===p.color).hex,20,p.name); }).join(''):'<span>any number of crew</span>'}</div>`;
+    return `<div class="recoval" style="border-color:${kindColor}">${occ.length?occ.map(o=>{ const p=s.players[o.player]; return o.kind==='robot'?robotIcon(24):meeple(FW.COLORS.find(c=>c.id===p.color).hex,20,p.name); }).join(''):'<span>any number of crew</span>'}</div>`;
   }
   const occ = sp==='walk' ? (s.board.walk||[]) : sp==='airlock' ? s.airlock : H().occupants(s, sp);
   const n = sp==='walk' ? 2 : sp==='airlock' ? Math.max(2, occ.length) : H().slotsFor(s, sp);
   let out = '';
   for(let k=0;k<n;k++){
     const o = occ[k];
-    if(o){ const p = s.players[o.player]; const col = FW.COLORS.find(c=>c.id===p.color).hex; out += `<div class="slot filled" title="${esc(p.name)}">${o.kind==='robot'?robotIcon(18):meeple(col,20,p.name)}</div>`; }
+    if(o){ const p = s.players[o.player]; const col = FW.COLORS.find(c=>c.id===p.color).hex; out += `<div class="slot filled" title="${esc(p.name)}">${o.kind==='robot'?robotIcon(24):meeple(col,20,p.name)}</div>`; }
     else { const extra = (sp==='lab'||sp==='med'||sp==='library') && k>=1 && !(sp==='lab'&&k===1&&s.players.length<4&&s.upgrades.includes('lab')) ; out += `<div class="slot" style="border-color:${kindColor}"></div>`; }
   }
   return out;
 }
-function robotIcon(size){ return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-label="Robot"><rect x="5" y="7" width="14" height="12" rx="3" fill="#B4BDCB" stroke="#0A1426" stroke-width="1.5"/><circle cx="9.5" cy="12.5" r="1.8" fill="#0A1426"/><circle cx="14.5" cy="12.5" r="1.8" fill="#0A1426"/><line x1="12" y1="3" x2="12" y2="7" stroke="#B4BDCB" stroke-width="2"/><circle cx="12" cy="3" r="1.6" fill="#E5484D"/></svg>`; }
+// Robot meeple (Shawna, Dec 16: make it look cool): chunky, wood-cuttable silhouette, painted steel with a glowing visor
+function robotIcon(size){ const w = Math.round(size*0.86), h = Math.round(size*1.08);
+  return `<svg class="robotmp" width="${w}" height="${h}" viewBox="0 0 40 50" aria-label="Robot"><defs><linearGradient id="fwRobG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9EEF6"/><stop offset=".55" stop-color="#AEB9CB"/><stop offset="1" stop-color="#7A8699"/></linearGradient><radialGradient id="fwRobE"><stop offset="0" stop-color="#E6FFFD"/><stop offset=".5" stop-color="#5FF2E6"/><stop offset="1" stop-color="#1FB5AC"/></radialGradient></defs>
+  <g stroke="#0A1426" stroke-width="2" stroke-linejoin="round">
+  <rect x="17.5" y="3.5" width="5" height="7" rx="1.5" fill="#8D98AB"/><circle cx="20" cy="4.5" r="3.6" fill="#FF5A5F"/>
+  <rect x="7" y="9" width="26" height="15" rx="6" fill="url(#fwRobG)"/>
+  <rect x="2.5" y="12" width="5" height="8" rx="2.5" fill="#8D98AB"/><rect x="32.5" y="12" width="5" height="8" rx="2.5" fill="#8D98AB"/>
+  <rect x="11" y="13" width="18" height="7" rx="3.5" fill="#13213B"/>
+  <rect x="2" y="27" width="6" height="12" rx="3" fill="#AEB9CB"/><rect x="32" y="27" width="6" height="12" rx="3" fill="#AEB9CB"/>
+  <rect x="7" y="25.5" width="26" height="15" rx="5" fill="url(#fwRobG)"/>
+  <rect x="4" y="41" width="32" height="7.5" rx="3.75" fill="#3A4760"/></g>
+  <circle cx="16" cy="16.5" r="2.4" fill="url(#fwRobE)"/><circle cx="24" cy="16.5" r="2.4" fill="url(#fwRobE)"/>
+  <rect x="14" y="29" width="12" height="7" rx="2" fill="#13213B"/><circle cx="17.5" cy="32.5" r="1.6" fill="#FFD66B"/><circle cx="22.5" cy="32.5" r="1.6" fill="#5FF2E6"/>
+  <circle cx="11" cy="44.7" r="2" fill="#AEB9CB"/><circle cx="20" cy="44.7" r="2" fill="#AEB9CB"/><circle cx="29" cy="44.7" r="2" fill="#AEB9CB"/>
+  <path d="M10 11.5 q4-1.5 8-1" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/></svg>`; }
 FW.robotIcon = robotIcon;
 
 function stackHTML(s, sys, color){
