@@ -650,7 +650,10 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .tile.t8 .spots8{position:absolute;bottom:7px;width:162px;display:flex;align-items:flex-end;justify-content:space-between;gap:4px}
 .tile.t8 .spots8 .minis{margin-left:auto}
 .tile.t8 .inside{font-size:9.5px}
-.tile.t8.upgd{box-shadow:0 0 0 2px #9B86E0}
+.tile.t8.upgd{box-shadow:0 6px 14px rgba(0,0,0,.55),0 0 0 2px #9B86E0;border-color:#9B86E0;background:#231A4D}
+.tile.t8.upgd:not(.dock){transform:rotate(-1.5deg)}
+.tile.t8 .upgtag{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;background:#7B61C9;border-radius:6px;padding:2px 6px;font-size:9.5px;font-weight:700;color:#fff;max-width:160px}
+.tile.t8 .upgtag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile.t8 .recoval{min-width:112px;height:22px}
 .mframe{position:absolute;border:2px solid;border-radius:14px;background:#1A2C4B;box-sizing:border-box}
 .eva{position:absolute;border:2px solid;border-radius:14px;box-sizing:border-box}
@@ -782,3 +785,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .tile.t8 .accr .cyc{font-size:12px;line-height:1;color:var(--gold)}
 .tile.t8 .accr b{margin-left:3px;color:#fff;background:rgba(10,20,38,.7);border-radius:6px;padding:0 4px}
 .tile.t8 .accr svg{display:block}
+
+.gcupg{display:inline-flex;align-self:flex-start;align-items:center;gap:5px;background:#7B61C9;border:1px solid #9B86E0;border-radius:7px;padding:3px 8px;font-size:11px;color:#fff;margin-top:4px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.gcupg small{color:#E4DCFF;font-size:10px}
+.gcs.gcupgd{box-shadow:0 0 0 2px #9B86E0}

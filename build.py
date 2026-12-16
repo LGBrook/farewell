@@ -95,6 +95,7 @@ def build_board8():
     for k in list(rooms_) + ['capsule']:
         c = groups[gof[k]]['color']
         sp[k] = {'color': c, 'scene': rooms.walk_top(c) if k == 'walk' else rooms.scene_real(k, c), 'group': gof[k]}
+        sp[k]['sceneUp'] = rooms.walk_top('#7B61C9') if k == 'walk' else rooms.scene_real(k, '#7B61C9')   # built action upgrade card covering the room
     PX = L['px_per_mm']; W, H = L['W'], L['H']
     # static background: stars, planet limb, spine, one beam per row, connector, main truss, 8 slim panels
     st = ''.join(f'<circle cx="{(i*137)%W}" cy="{(i*311)%H}" r="{0.8+(i%3)*0.4}" fill="#6F86AD"/>' for i in range(1, 90))

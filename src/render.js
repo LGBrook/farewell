@@ -292,13 +292,19 @@ function tile8(s, key, r){
   const accr = ar ? `<div class="accr" title="+1 ${ar[1]==='P'?'Publicity':ar[1]} collects here at the end of every round; whoever takes this room takes them all"><span class="cyc" aria-hidden="true">↻</span><span>+1</span>${ar[1]==='P'?token('P',14):cube(ar[1],14)}<span>each round</span><b>${ar[2]||0} here</b></div>` : '';
   const expOff = key==='capsule' && s.rules && s.rules.C2;
   const D = key==='supply' && FW.BOARD8.dock; const pad = D ? D.padL : 0;
-  const upgd = !LANE_UPG[key] && (UPG_AT[key]||[]).some(u=>s.upgrades.includes(u));
+  // a built action upgrade is a violet card lying over its room (design BoardISS8): same action, plus its bonus
+  const ups = LANE_UPG[key] ? [] : (UPG_AT[key]||[]).filter(u=>s.upgrades.includes(u));
+  const upgd = ups.length>0;
+  const UPB = {reactor:'Trades 2 cubes for 1', lab:'+1 space', plants:'+1 Food, +1 O a round', airlock:'Enter during a spacewalk', staffing:'+1 token for everyone', rocket:'Holds 25', efficiency:'Back to pad', recycler:'+1 Al a round'};
+  const merged = upgd && ar && ups.includes(ar[0]);   // the upgrade's own pile: one pill, not two
+  const upTag = upgd ? `<div class="upgtag" title="${ups.map(u=>esc(H().upg(u).name+": "+H().upg(u).text)).join(" / ")}">${(FW.BOARD7||{}).up||''}<span>${ups.map(u=>esc(UPB[u]||H().upg(u).name)).join(' · ')}${merged?` · <b>${ar[2]||0} here</b>`:''}</span></div>` : '';
+
   const st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` + (D ? `;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${pad+8}px` : '');
   const edge = D ? `<svg class="dockedge" width="${r.w}" height="${r.h}" style="position:absolute;left:${r.x}px;top:${r.y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
-    <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c}"></div>
-    <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon||''}</span><span class="tname">${esc(b.name||key)}</span></div>
-    <div class="formula">${b.formula||''}</div>${accr}${extra}</div></div>
+    <div class="scn" style="left:${pad}px">${upgd&&g.sceneUp?g.sceneUp:g.scene}</div><div class="band" style="background:${upgd?'#7B61C9':c}"></div>
+    <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${upgd?'#7B61C9':c}">${b.icon||''}</span><span class="tname">${upgd?esc(H().upg(ups[0]).name):esc(b.name||key)}</span></div>
+    <div class="formula">${b.formula||''}</div>${upTag}${merged?'':accr}${extra}</div></div>
     <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>
     ${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>` + edge;
 }

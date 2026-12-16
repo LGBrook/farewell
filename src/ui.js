@@ -287,12 +287,15 @@ function gcPanel(s){
   const G = FW.GC7 || {spaces:{}, icons:{}, cubes:{}}; const spaces = H.gcSpaces(s);
   const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(colorHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
   const closed = sp => s.flags.closed && s.flags.closed[sp];
+  // upgrades with no station room lie on the Ground Control space they improve (Shawna, Dec 16)
+  const gcUp = (id, txt) => s.upgrades.includes(id) ? `<span class="gcupg" data-upgrade="${id}">${(FW.BOARD7||{}).up||''}<b>${esc(H.upg(id).name)}</b><small>${txt}</small></span>` : '';
   const main = ['lobby','food','robot','draw1'].filter(sp=>spaces.includes(sp)&&G.spaces[sp]);
   const tile = (sp,i) => { const g = G.spaces[sp];
     const extra = sp==='launch' ? `<small class="note">Moves the rocket from Load to the pad. At round end it flies to the station’s Docking Bay (3), unloads, then comes back to Load.</small>` : sp==='robot' ? `<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
-    return `<button class="gcs g7 space ${closed(sp)?'closed':''}" data-space="${sp}" style="left:${50+i*332}px;top:280px;width:310px"><span class="band" style="background:${g.color}"></span>
+    const ut = sp==='lobby' ? gcUp('advert','Publicity counts double') : (sp==='food' && s.rules.C3) ? gcUp('supplychain','Each food token = 3 per crew') : '';
+    return `<button class="gcs g7 space ${closed(sp)?'closed':''} ${ut?'gcupgd':''}" data-space="${sp}" style="left:${50+i*332}px;top:280px;width:310px"><span class="band" style="background:${ut?'#7B61C9':g.color}"></span>
       <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
-      <span class="formula">${g.formula}</span>${extra}
+      <span class="formula">${g.formula}</span>${ut}${extra}
       <span class="spot" style="border-color:${g.color}">${occ(sp)}</span></span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
   const goals = FW.DIFFICULTY[s.difficulty].goals;
   const top = Math.min(15, Math.max(11, goals[2], s.funding));
@@ -313,7 +316,7 @@ function gcPanel(s){
   const loadTile = (s.rules.C3
     ? `<button class="gcs g7 space loadc3 ${closed('load')?'closed':''}" data-space="load" style="left:${LD.x}px;top:${LD.y}px;width:${LD.w}px;height:${LD.h}px;${clip}"><span class="band" style="background:${lt.color}"></span><span class="gin" style="max-width:${ltw}px"><span class="thead"><span class="ticon" style="background:${lt.color}">${lt.icon}</span><b>Load</b><small class="lsub">Option: choose which face-up orders go on the rocket</small></span><span class="formula">${lt.formula||''}</span><span class="spot" style="border-color:${lt.color}">${occ('load')}</span></span></button>`
     : `<div class="gcs g7 loadtile" style="left:${LD.x}px;top:${LD.y}px;width:${LD.w}px;height:${LD.h}px;${clip}"><span class="band" style="background:${lt.color}"></span><span class="gin" style="max-width:${ltw}px"><span class="thead"><span class="ticon" style="background:${lt.color}">${G.icons.crate||lt.icon}</span><b>Load</b></span>
-        <span class="lspots">${['O','H','C','Al','Au'].map(k=>`<button class="lspot space ${closed('res_'+k)?'closed':''}" data-space="res_${k}" title="Load ${k}: every face-up order showing ${k}" style="--cc:${k==='C'?'#8A8F99':FW.RES_INFO[k].front}">${H.occupants(s,'res_'+k).length?occ('res_'+k):(G.cubes20||G.cubes)[k]||''}<small>${k}</small></button>`).join('')}</span><small class="lnote">Take a color: its face-up orders fill rocket slots.</small></span></div>`) + ledge;
+        <span class="lspots">${['O','H','C','Al','Au'].map(k=>`<button class="lspot space ${closed('res_'+k)?'closed':''}" data-space="res_${k}" title="Load ${k}: every face-up order showing ${k}" style="--cc:${k==='C'?'#8A8F99':FW.RES_INFO[k].front}">${H.occupants(s,'res_'+k).length?occ('res_'+k):(G.cubes20||G.cubes)[k]||''}<small>${k}</small></button>`).join('')}</span><small class="lnote">Take a color: its face-up orders fill rocket slots.</small>${gcUp('supplychain','Load a second color too')}</span></div>`) + ledge;
   let lane = '';
   if(RK){
     const r1x = LD.x + LD.at - RK.W/2, r1y = LD.y + LD.h - NL, r2x = r1x + RK.W + 140, r2y = r1y, py = r1y + RK.H*0.62, W = 1400;
