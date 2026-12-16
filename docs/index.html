@@ -872,7 +872,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .toks{align-items:flex-end}.tkm{display:inline-flex;align-items:flex-end}.tkm svg{display:block}.tkm.air{opacity:.75;outline:2px dashed var(--pc);outline-offset:1px;border-radius:4px}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:56 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:58 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2042,21 +2042,20 @@ function slotHTML(s, sp, kindColor){
   }
   return out;
 }
-// Robot meeple (Shawna, Dec 16: make it look cool): chunky, wood-cuttable silhouette, painted steel with a glowing visor
-function robotIcon(size){ const w = Math.round(size*0.86), h = Math.round(size*1.08);
-  return `<svg class="robotmp" width="${w}" height="${h}" viewBox="0 0 40 50" aria-label="Robot"><defs><linearGradient id="fwRobG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9EEF6"/><stop offset=".55" stop-color="#AEB9CB"/><stop offset="1" stop-color="#7A8699"/></linearGradient><radialGradient id="fwRobE"><stop offset="0" stop-color="#E6FFFD"/><stop offset=".5" stop-color="#5FF2E6"/><stop offset="1" stop-color="#1FB5AC"/></radialGradient></defs>
-  <g stroke="#0A1426" stroke-width="2" stroke-linejoin="round">
-  <rect x="17.5" y="3.5" width="5" height="7" rx="1.5" fill="#8D98AB"/><circle cx="20" cy="4.5" r="3.6" fill="#FF5A5F"/>
-  <rect x="7" y="9" width="26" height="15" rx="6" fill="url(#fwRobG)"/>
-  <rect x="2.5" y="12" width="5" height="8" rx="2.5" fill="#8D98AB"/><rect x="32.5" y="12" width="5" height="8" rx="2.5" fill="#8D98AB"/>
-  <rect x="11" y="13" width="18" height="7" rx="3.5" fill="#13213B"/>
-  <rect x="2" y="27" width="6" height="12" rx="3" fill="#AEB9CB"/><rect x="32" y="27" width="6" height="12" rx="3" fill="#AEB9CB"/>
-  <rect x="7" y="25.5" width="26" height="15" rx="5" fill="url(#fwRobG)"/>
-  <rect x="4" y="41" width="32" height="7.5" rx="3.75" fill="#3A4760"/></g>
-  <circle cx="16" cy="16.5" r="2.4" fill="url(#fwRobE)"/><circle cx="24" cy="16.5" r="2.4" fill="url(#fwRobE)"/>
-  <rect x="14" y="29" width="12" height="7" rx="2" fill="#13213B"/><circle cx="17.5" cy="32.5" r="1.6" fill="#FFD66B"/><circle cx="22.5" cy="32.5" r="1.6" fill="#5FF2E6"/>
-  <circle cx="11" cy="44.7" r="2" fill="#AEB9CB"/><circle cx="20" cy="44.7" r="2" fill="#AEB9CB"/><circle cx="29" cy="44.7" r="2" fill="#AEB9CB"/>
-  <path d="M10 11.5 q4-1.5 8-1" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/></svg>`; }
+// Robot meeple (Shawna, Dec 16): cool robot shape, but WOODEN like the animal meeples (one chunky cuttable
+// silhouette, natural wood with grain, details burned in rather than painted)
+const RR = (x,y,w,h,r) => `M${x+r} ${y}H${x+w-r}A${r} ${r} 0 0 1 ${x+w} ${y+r}V${y+h-r}A${r} ${r} 0 0 1 ${x+w-r} ${y+h}H${x+r}A${r} ${r} 0 0 1 ${x} ${y+h-r}V${y+r}A${r} ${r} 0 0 1 ${x+r} ${y}Z`;
+const ROBOT_D = [`M50 3a7 7 0 1 1 0 14a7 7 0 1 1 0-14Z`, RR(45,13,10,12,2), RR(25,22,50,29,10), RR(17,29,11,15,4), RR(72,29,11,15,4),
+  RR(21,52,58,30,8), RR(9,55,15,23,6), RR(76,55,15,23,6), RR(15,81,70,17,8)].join(' ');
+let robotDefs = false;
+function robotIcon(size){
+  if(!robotDefs && typeof document!=='undefined'){ robotDefs = true; meepleDefs();
+    const d = document.createElementNS('http://www.w3.org/2000/svg','svg'); d.setAttribute('width','0'); d.setAttribute('height','0'); d.setAttribute('aria-hidden','true'); d.style.position='absolute';
+    d.innerHTML = `<defs><clipPath id="mc-robot"><path d="${ROBOT_D}"/></clipPath></defs>`; document.body.appendChild(d); }
+  const burn = '#5A3A1C';
+  return `<svg class="meeple robotmp" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="Robot"><path d="${ROBOT_D}" fill="#000" fill-opacity="0.4" stroke="#000" stroke-opacity="0.4" stroke-width="3" stroke-linejoin="round"/><path d="${ROBOT_D}" fill="#D9AE72"/><g clip-path="url(#mc-robot)"><use href="#mgrain"/></g>
+    <g fill="none" stroke="${burn}" stroke-opacity=".75" stroke-width="2.6" stroke-linecap="round"><path d="${RR(33,30,34,13,6)}"/><path d="${RR(34,59,32,15,4)}"/><path d="M27 89.5H73"/></g>
+    <g fill="${burn}" fill-opacity=".8"><circle cx="43" cy="36.5" r="3.6"/><circle cx="57" cy="36.5" r="3.6"/><circle cx="42" cy="66.5" r="3"/><circle cx="50" cy="66.5" r="3"/><circle cx="58" cy="66.5" r="3"/><circle cx="50" cy="10" r="2.6"/></g></svg>`; }
 FW.robotIcon = robotIcon;
 
 function stackHTML(s, sys, color){
