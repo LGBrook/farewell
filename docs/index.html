@@ -2425,6 +2425,11 @@ const animal = p => FW.COLORS.find(c=>c.id===p.color).animal;
 
 // ---------- persistence ----------
 function markSeen(st){ if(!st) return; if(st.step==="actions") app.seenReveal = `${st.phase}.${st.round}`; if(st.cleanup) app.seenCleanup = st.cleanup.key; }
+// whose resources the upgrade market compares against (Shawna, Dec 16): yours, not whoever's turn it is
+function meP(s, who){
+  if(FW.net.on){ const ms = FW.net.mySeats||[]; const i = ms.includes(app.viewer) ? app.viewer : ms.includes(who) ? who : ms[0]; return i!=null ? s.players[i] : null; }
+  const i = app.viewer!=null ? app.viewer : (!app.settings.hideHands ? who : null); return i!=null ? s.players[i] : null;
+}
 function save(){ if(FW.net && FW.net.on){ try{ localStorage.setItem(SAVE_KEY+'-settings', JSON.stringify(app.settings)); }catch(e){} return; } try{ localStorage.setItem(SAVE_KEY, JSON.stringify({s:app.s, undo:app.undo.slice(-15), record:app.record, settings:app.settings, seenReveal:app.seenReveal, seenCleanup:app.seenCleanup})); }catch(e){} }
 function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){ return null; } }
 
@@ -2639,7 +2644,7 @@ function render0(){
   $('#boardwrap .scaler').innerHTML = FW.boardHTML(s) + submitPile(s);
   $('#players').innerHTML = s.players.map((p,i)=>playerCard(s,p,i,who)).join('');
   $('#gc').innerHTML = gcPanel(s);
-  $('#upgrades').innerHTML = `<div class="phead"><h3>Upgrades for sale</h3><button class="ghost sm" id="b-hideupg">${app.settings.upgHidden?'Show':'Hide'}</button></div><div class="row" ${app.settings.upgHidden?'hidden':''}>${s.upgradeRow.map((id,k)=>FW.upgradeCard(id,s,who!=null?s.players[who]:null,{cls:'sm'})).join('')}</div>${s.upgrades.length?`<div class="built">Built (each sits on the room it improves; hover the gear on the board): ${s.upgrades.map(id=>esc(H.upg(id).name)).join(', ')}</div>`:''}`;
+  $('#upgrades').innerHTML = `<div class="phead"><h3>Upgrades for sale</h3><button class="ghost sm" id="b-hideupg">${app.settings.upgHidden?'Show':'Hide'}</button></div><div class="row" ${app.settings.upgHidden?'hidden':''}>${s.upgradeRow.map((id,k)=>FW.upgradeCard(id,s,meP(s,who),{cls:'sm'})).join('')}</div>${s.upgrades.length?`<div class="built">Built (each sits on the room it improves; hover the gear on the board): ${s.upgrades.map(id=>esc(H.upg(id).name)).join(', ')}</div>`:''}`;
   $('#log').innerHTML = s.log.slice(-60).reverse().map(l=>`<div class="l ${l.kind}"><span>${l.r}</span>${esc(l.text)}</div>`).join('');
   if(pr.type==='turn'){ const r = s.players[pr.player].round; const ks = ['astro','gc','robot','air'].filter(k=>r[k]>0); if(!ks.includes(app.token)) app.token = ks[0]||null; }
   fitBoard(); fitGC(); syncLayer();
