@@ -1075,7 +1075,7 @@ function peekHTML(el){
   }
   const s = app.s; if(!s) return '';
   const ug = el.closest('[data-upgrade]');
-  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. When someone builds it, the card goes here.'}</p></div>${FW.upgradeCard(id,s,null,{})}`; }
+  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. This is the card; when someone builds it, it goes where its coloured ribbon says.'}</p></div>${FW.upgradeCard(id,s,meP(s,actor()),{})}`; }
   const spEl = el.closest('.tile, .hatch, .gcs'); if(!spEl) return '';
   const inner = el.closest('.lspot'); const sp = (inner && inner.dataset.space) || spEl.dataset.space || (spEl.classList.contains('tile') ? 'walk' : '');
   if(!sp) return '';

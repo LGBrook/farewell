@@ -829,9 +829,15 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .lcard.uface .lstrip{top:21px}
 .lcard.uface .ltxt{top:22px!important}
 .uface .tname{color:#fff!important;opacity:1}.tile.t8.uface{filter:none;opacity:1}
+.card.upgrade.uface-card{background:#1A1440;border:2px solid #9B86E0}
+.card.upgrade.uface-card .main{display:flex;flex-direction:column}
+.card.upgrade.uface-card .ufbig{width:300px;height:214px;position:relative;flex:none;overflow:hidden}
+.card.upgrade.uface-card .ufbig>.uface{transform:scale(1.6854);transform-origin:0 0;border-radius:8px}
+.card.upgrade.uface-card .effect{color:#E6E0FA;padding:10px 14px 4px;font-size:15px;line-height:1.3;flex:1}
+.card.upgrade.uface-card .have{margin:0 14px}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:32 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:35 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -1936,9 +1942,9 @@ FW.upgradeCard = function(id, s, p, opts={}){
   const ok = p ? have===total : false;
   const needTxt = Object.entries(need).map(([k,n])=>`${n} ${k==='R'?'Research':FW.RES_INFO[k].name}`).join(', ');
   const status = p ? `<div class="have ${ok?'ok':''}">${ok?`${esc(p.name)} can build this`:`${esc(p.name)} has ${have} of ${total} · needs ${needTxt}`}</div>` : '';
-  return `<div class="card upgrade ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}">
-    <div class="main"><div class="art">${art('upgrades', id)}</div>
-    <div class="titles"><h3>${esc(u.name)}</h3></div><div class="effect">${esc(text)}</div>
+  // the real card face on top (Shawna, Dec 16: show what it actually looks like), then the full text and have/need
+  return `<div class="card upgrade uface-card ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}">
+    <div class="main"><div class="ufbig">${FW.upgFace(s, id)}</div><div class="effect">${esc(text)}</div>
     ${status}<div class="bar cost"><span>Cost</span><span class="cost">${icons.join('')}</span></div></div></div>`;
 };
 FW.roleCard = function(id){
@@ -3627,7 +3633,7 @@ function peekHTML(el){
   }
   const s = app.s; if(!s) return '';
   const ug = el.closest('[data-upgrade]');
-  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. When someone builds it, the card goes here.'}</p></div>${FW.upgradeCard(id,s,null,{})}`; }
+  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. This is the card; when someone builds it, it goes where its coloured ribbon says.'}</p></div>${FW.upgradeCard(id,s,meP(s,actor()),{})}`; }
   const spEl = el.closest('.tile, .hatch, .gcs'); if(!spEl) return '';
   const inner = el.closest('.lspot'); const sp = (inner && inner.dataset.space) || spEl.dataset.space || (spEl.classList.contains('tile') ? 'walk' : '');
   if(!sp) return '';
