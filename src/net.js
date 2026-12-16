@@ -26,6 +26,8 @@ function localBackend(){
     async claim(code, seat, name){ const g = read(code); const cur = g.seats[seat]; if(cur && cur.uid!==uid) throw new Error('taken'); g.seats[seat] = {uid, name}; write(code, g); },
     async release(code, seat){ const g = read(code); if(g.seats[seat] && g.seats[seat].uid===uid){ g.seats[seat] = null; write(code, g); } },
     async push(code, idx, rec){ const g = read(code); if(g.moves.length!==idx) throw new Error('conflict'); g.moves.push(Object.assign({}, rec, {i:idx, uid})); write(code, g); },
+    async say(code, rec){ const g = read(code); (g.chat = g.chat||[]).push(Object.assign({}, rec, {uid})); write(code, g); },
+    watchChat(code, onChat){ const f = () => { const g = read(code); if(g) onChat((g.chat||[]).slice()); }; (subs[code] = subs[code]||[]).push(f); setTimeout(f, 0); return () => { subs[code] = (subs[code]||[]).filter(x=>x!==f); }; },
     watch(code, onGame, onMoves){ const f = () => { const g = read(code); if(!g) return; onGame({opts:g.opts, seats:g.seats}); onMoves(g.moves); };
       (subs[code] = subs[code]||[]).push(f); setTimeout(f, 0); return () => { subs[code] = (subs[code]||[]).filter(x=>x!==f); }; }
   };
@@ -47,6 +49,9 @@ async function firebaseBackend(cfg){
     async release(code, seat){ await F.runTransaction(db, async tx => { const s = await tx.get(gref(code)); const cur = (s.data().seats||{})[seat]; if(cur && cur.uid===user.uid) tx.update(gref(code), {['seats.'+seat]:null}); }); },
     // a move document can only be created, never overwritten (security rules), so two devices racing for the same slot can't both win
     async push(code, idx, rec){ await F.setDoc(F.doc(db, 'games', code, 'moves', pad(idx)), Object.assign({}, rec, {i:idx, uid:user.uid})); },
+    // table chat: create-only messages under the game (security rules: your own seat, or -1 for a watcher; 1-500 characters)
+    async say(code, rec){ await F.setDoc(F.doc(F.collection(db, 'games', code, 'chat')), Object.assign({}, rec, {uid:user.uid})); },
+    watchChat(code, onChat, onErr){ return F.onSnapshot(F.query(F.collection(db, 'games', code, 'chat'), F.orderBy('t')), qs => onChat(qs.docs.map(d=>d.data())), e => onErr && onErr(e)); },
     watch(code, onGame, onMoves){
       const u1 = F.onSnapshot(gref(code), s => { if(s.exists()) onGame(s.data()); });
       const u2 = F.onSnapshot(F.query(F.collection(db, 'games', code, 'moves'), F.orderBy('i')), qs => onMoves(qs.docs.map(d=>d.data())));
@@ -87,6 +92,7 @@ net.open = async function(code, onChange){
   const B = await net.connect();
   if(net.unwatch) net.unwatch();
   net.on = true; net.code = code; net.onChange = onChange; net.applied = []; net.state = null; net.game = null;
+  setTimeout(()=>net.openChat(), 0);
   net.unwatch = B.watch(code, g => {
     const opts = cleanOpts(g.opts); if(!opts){ onChange('bad'); return; }
     g = Object.assign({}, g, {opts}); net.game = g; net.mySeats = Object.entries(g.seats||{}).filter(([k,v])=>v && v.uid===net.uid).map(([k])=>+k).sort((a,b)=>a-b);
@@ -103,7 +109,20 @@ net.open = async function(code, onChange){
     onChange('moves');
   });
 };
-net.close = function(){ if(net.unwatch) net.unwatch(); Object.assign(net, {on:false, code:null, game:null, applied:[], mySeats:[], state:null, unwatch:null}); };
+// ---------- table chat (Shawna, Dec 16) ----------
+net.chat = []; net.chatErr = null; net.onChat = null;
+net.openChat = function(){
+  if(net.unchat) net.unchat(); net.chat = []; net.chatErr = null;
+  const B = net.backend; if(!B || !B.watchChat) return;
+  net.unchat = B.watchChat(net.code, list => { net.chatErr = null; net.chat = list.filter(m=>m && typeof m.text==='string').slice(-200); if(net.onChat) net.onChat(); }, e => { net.chatErr = e; if(net.onChat) net.onChat(); });
+};
+net.say = async function(text, seat){
+  text = String(text||'').trim().slice(0, 500); if(!text) return false;
+  const p = Number.isInteger(seat) && net.mySeats.includes(seat) ? seat : -1;
+  const name = p>=0 && net.game ? String(net.game.opts.players[p].name).slice(0,24) : 'Watcher';
+  try{ await net.backend.say(net.code, {p, name, text, t:Date.now()}); return true; }catch(e){ net.chatErr = e; return false; }
+};
+net.close = function(){ if(net.unwatch) net.unwatch(); if(net.unchat){ net.unchat(); net.unchat = null; } net.chat = []; Object.assign(net, {on:false, code:null, game:null, applied:[], mySeats:[], state:null, unwatch:null}); };
 net.send = async function(m){
   const idx = net.applied.length;
   try{ await net.backend.push(net.code, idx, {m:JSON.stringify(m), t:Date.now(), p:m.player}); return true; }

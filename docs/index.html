@@ -4,7 +4,7 @@
 <title>Farewell prototype</title>
 <meta name="claude:search" content="A playable prototype of Farewell, a semi-cooperative worker-placement board game about an animal crew keeping a space station alive. Players pass one device, submit secret event cards, place tokens on an ISS-style board, ship cubes by rocket and build upgrades. Dark space-themed board with illustrated cards; includes rule switches, difficulty levels and a guided tour.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&family=Inter:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>:root{
   --bg:#0A1426; --panel:#13213B; --line:#2B3F63; --ink:#FFFFFF; --mute:#B8C6DE; --dim:#8FA1BF;
   --blue:#6B97F7; --gold:#FFD66B; --red:#E5484D; --teal:#2BB3A8; --card:#F4EFE6; --navy:#1E2A44;
@@ -711,9 +711,68 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .rbt th,.rbt td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
 .rbt th{background:#13213B;color:var(--dim);font-weight:700}
 @media (max-width:760px){ .rulebook{grid-template-columns:minmax(0,1fr)} .rbbody{min-width:0;overflow-wrap:anywhere} .rbt{table-layout:fixed} .rbnav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none} .rbnav a{background:#13213B;font-size:12px} .rbbody{font-size:14px} }
+
+/* Rulebook theme (Dec 16): station navy, stars, the crew critters drifting behind the text */
+.modal.rbmodal{background:radial-gradient(1px 1px at 12% 8%,#6F86AD 50%,transparent 51%),radial-gradient(1px 1px at 72% 18%,#6F86AD 50%,transparent 51%),radial-gradient(1.5px 1.5px at 38% 42%,#8FA1BF 50%,transparent 51%),radial-gradient(1px 1px at 88% 64%,#6F86AD 50%,transparent 51%),radial-gradient(1px 1px at 22% 78%,#6F86AD 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 92%,#8FA1BF 50%,transparent 51%),linear-gradient(180deg,#0E1A31,#0A1426);background-size:320px 320px,280px 280px,360px 360px,300px 300px,340px 340px,380px 380px,100% 100%;border-color:#2B3F63}
+.modal.rbmodal>h2{font-family:var(--head);letter-spacing:.06em;color:var(--gold)}
+.rbcritters{position:absolute;inset:0 -20px;pointer-events:none;overflow:hidden;z-index:0}
+.rbcritters span{position:absolute;opacity:.07}
+.rulebook{position:relative}
+.rbnav,.rbbody{position:relative;z-index:1}
+.rbcover{text-align:center;padding:18px 10px 8px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,rgba(46,109,176,.35),transparent 65%)}
+.rbtitle{font-family:var(--head);font-weight:700;font-size:44px;letter-spacing:.22em;color:#fff;text-shadow:0 0 24px rgba(107,151,247,.5)}
+.rbquote{font-family:Fraunces,serif;font-style:italic;font-size:19px;line-height:1.45;color:#E8EEF8;max-width:560px;margin:14px auto 6px}
+.rbquote cite{display:block;font-style:normal;font-family:var(--body);font-size:12.5px;color:var(--mute);margin-top:8px}
+.rbcrewrow{display:flex;justify-content:center;gap:6px;margin:14px 0 4px;flex-wrap:wrap}
+.rbcrew svg{filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.rbstory{font-family:Fraunces,serif;font-weight:400;font-size:15.5px;line-height:1.6;color:#DCE4F2}
+.rbstory:first-of-type::first-letter{font-family:Fraunces,serif;font-weight:700;font-size:50px;float:left;line-height:.9;margin:4px 8px 0 0;color:var(--gold)}
+.rbbody h3{display:flex;align-items:center;gap:10px}
+.rbbody h3::before{content:'';width:6px;height:20px;border-radius:3px;background:var(--gold)}
+#rb-story h3{display:none}
+.rbfig{float:right;width:190px;margin:2px 0 10px 16px;border-radius:12px;overflow:hidden;border:1px solid #2B3F63;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.rbfig svg{display:block;width:100%;height:auto}
+.rbbody section::after{content:'';display:block;clear:both}
+.rbroles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:8px}
+.rbrole{display:flex;gap:10px;align-items:center;background:rgba(19,33,59,.85);border:1px solid #2B3F63;border-radius:12px;padding:8px}
+.rbrole .rbart{width:72px;flex:none;border-radius:8px;overflow:hidden}
+.rbrole .rbart svg{display:block;width:100%;height:auto}
+.rbrole b{display:block;color:#fff}
+.rbrole span{font-size:13px;color:var(--mute)}
+@media (max-width:760px){ .rbtitle{font-size:32px} .rbquote{font-size:16.5px} .rbfig{width:120px} .rbcrew svg{width:40px;height:40px} }
+
+.ruleopts{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;background:rgba(19,33,59,.6)}
+.ruleopts summary{cursor:pointer;display:flex;flex-direction:column;gap:2px;list-style:none}
+.ruleopts summary::-webkit-details-marker{display:none}
+.ruleopts summary b::after{content:' \25B8';color:var(--gold)}
+.ruleopts[open] summary b::after{content:' \25BE'}
+.ruleopts summary small{color:var(--mute);font-size:12.5px}
+.ruleopts[open] summary{margin-bottom:10px}
+
+/* table chat (online) */
+.chatbtn{position:relative}
+.cbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800}
+#chat{position:fixed;right:12px;top:58px;width:330px;max-height:min(60vh,520px);z-index:45;display:flex;flex-direction:column;background:#101C33;border:1px solid var(--gold);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+#chat[hidden]{display:none}
+#chat .chead{display:flex;align-items:baseline;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);position:relative}
+#chat .chead b{font-family:var(--head);font-size:15px}
+#chat .chead small{color:var(--mute);font-size:11px}
+#chat .chead .x{position:absolute;right:6px;top:4px;background:none;border:none;font-size:20px;min-height:28px;padding:0 8px}
+#chat .clist{flex:1;overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px;min-height:120px}
+#chat .cempty{color:var(--mute);font-size:13px}
+#chat .cmsg{font-size:13.5px;line-height:1.35}
+#chat .cwho{font-weight:800;margin-right:6px}
+#chat .ctime{font-size:10.5px;color:var(--dim)}
+#chat .ctext{white-space:pre-wrap;overflow-wrap:anywhere;color:#E8EEF8}
+#chat .cmsg.me .ctext{color:#fff}
+#chat .cerr{font-size:12px;color:#FFC9D2;padding:0 12px 6px}
+#chat .cform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);align-items:center}
+#chat .cform input{flex:1;min-width:0}
+#chat .cform select{max-width:110px}
+@media (max-width:700px){ #chat{left:8px;right:8px;width:auto;top:auto;bottom:calc(46vh + 8px);max-height:40vh} }
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 01:56 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 18:56 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2145,6 +2204,8 @@ function localBackend(){
     async claim(code, seat, name){ const g = read(code); const cur = g.seats[seat]; if(cur && cur.uid!==uid) throw new Error('taken'); g.seats[seat] = {uid, name}; write(code, g); },
     async release(code, seat){ const g = read(code); if(g.seats[seat] && g.seats[seat].uid===uid){ g.seats[seat] = null; write(code, g); } },
     async push(code, idx, rec){ const g = read(code); if(g.moves.length!==idx) throw new Error('conflict'); g.moves.push(Object.assign({}, rec, {i:idx, uid})); write(code, g); },
+    async say(code, rec){ const g = read(code); (g.chat = g.chat||[]).push(Object.assign({}, rec, {uid})); write(code, g); },
+    watchChat(code, onChat){ const f = () => { const g = read(code); if(g) onChat((g.chat||[]).slice()); }; (subs[code] = subs[code]||[]).push(f); setTimeout(f, 0); return () => { subs[code] = (subs[code]||[]).filter(x=>x!==f); }; },
     watch(code, onGame, onMoves){ const f = () => { const g = read(code); if(!g) return; onGame({opts:g.opts, seats:g.seats}); onMoves(g.moves); };
       (subs[code] = subs[code]||[]).push(f); setTimeout(f, 0); return () => { subs[code] = (subs[code]||[]).filter(x=>x!==f); }; }
   };
@@ -2166,6 +2227,9 @@ async function firebaseBackend(cfg){
     async release(code, seat){ await F.runTransaction(db, async tx => { const s = await tx.get(gref(code)); const cur = (s.data().seats||{})[seat]; if(cur && cur.uid===user.uid) tx.update(gref(code), {['seats.'+seat]:null}); }); },
     // a move document can only be created, never overwritten (security rules), so two devices racing for the same slot can't both win
     async push(code, idx, rec){ await F.setDoc(F.doc(db, 'games', code, 'moves', pad(idx)), Object.assign({}, rec, {i:idx, uid:user.uid})); },
+    // table chat: create-only messages under the game (security rules: your own seat, or -1 for a watcher; 1-500 characters)
+    async say(code, rec){ await F.setDoc(F.doc(F.collection(db, 'games', code, 'chat')), Object.assign({}, rec, {uid:user.uid})); },
+    watchChat(code, onChat, onErr){ return F.onSnapshot(F.query(F.collection(db, 'games', code, 'chat'), F.orderBy('t')), qs => onChat(qs.docs.map(d=>d.data())), e => onErr && onErr(e)); },
     watch(code, onGame, onMoves){
       const u1 = F.onSnapshot(gref(code), s => { if(s.exists()) onGame(s.data()); });
       const u2 = F.onSnapshot(F.query(F.collection(db, 'games', code, 'moves'), F.orderBy('i')), qs => onMoves(qs.docs.map(d=>d.data())));
@@ -2206,6 +2270,7 @@ net.open = async function(code, onChange){
   const B = await net.connect();
   if(net.unwatch) net.unwatch();
   net.on = true; net.code = code; net.onChange = onChange; net.applied = []; net.state = null; net.game = null;
+  setTimeout(()=>net.openChat(), 0);
   net.unwatch = B.watch(code, g => {
     const opts = cleanOpts(g.opts); if(!opts){ onChange('bad'); return; }
     g = Object.assign({}, g, {opts}); net.game = g; net.mySeats = Object.entries(g.seats||{}).filter(([k,v])=>v && v.uid===net.uid).map(([k])=>+k).sort((a,b)=>a-b);
@@ -2222,7 +2287,20 @@ net.open = async function(code, onChange){
     onChange('moves');
   });
 };
-net.close = function(){ if(net.unwatch) net.unwatch(); Object.assign(net, {on:false, code:null, game:null, applied:[], mySeats:[], state:null, unwatch:null}); };
+// ---------- table chat (Shawna, Dec 16) ----------
+net.chat = []; net.chatErr = null; net.onChat = null;
+net.openChat = function(){
+  if(net.unchat) net.unchat(); net.chat = []; net.chatErr = null;
+  const B = net.backend; if(!B || !B.watchChat) return;
+  net.unchat = B.watchChat(net.code, list => { net.chatErr = null; net.chat = list.filter(m=>m && typeof m.text==='string').slice(-200); if(net.onChat) net.onChat(); }, e => { net.chatErr = e; if(net.onChat) net.onChat(); });
+};
+net.say = async function(text, seat){
+  text = String(text||'').trim().slice(0, 500); if(!text) return false;
+  const p = Number.isInteger(seat) && net.mySeats.includes(seat) ? seat : -1;
+  const name = p>=0 && net.game ? String(net.game.opts.players[p].name).slice(0,24) : 'Watcher';
+  try{ await net.backend.say(net.code, {p, name, text, t:Date.now()}); return true; }catch(e){ net.chatErr = e; return false; }
+};
+net.close = function(){ if(net.unwatch) net.unwatch(); if(net.unchat){ net.unchat(); net.unchat = null; } net.chat = []; Object.assign(net, {on:false, code:null, game:null, applied:[], mySeats:[], state:null, unwatch:null}); };
 net.send = async function(m){
   const idx = net.applied.length;
   try{ await net.backend.push(net.code, idx, {m:JSON.stringify(m), t:Date.now(), p:m.player}); return true; }
@@ -2249,10 +2327,18 @@ FW.rulebookHTML = function(s){
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
   const goals = d.goals.map(FW.money);
+  const A = FW.ART || {}, sc = k => (A.scenes||{})[k] || '';
+  const vign = (k, cap) => sc(k) ? `<figure class="rbfig">${sc(k)}${cap?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>` : '';
+  const crew = FW.COLORS.map(c=>`<span class="rbcrew" title="${esc(c.animal)}">${FW.meeple(c.hex, 54, c.animal)}</span>`).join('');
   const sections = [
+  ['story','Farewell', `<div class="rbcover"><div class="rbtitle">FAREWELL</div>
+   <blockquote class="rbquote">“The time was fast approaching when Earth, like all mothers, must say farewell to her children.”<cite>― Arthur C. Clarke, <i>2001: A Space Odyssey</i></cite></blockquote>
+   <div class="rbcrewrow">${crew}</div></div>
+   <p class="rbstory">In the year 4030, the human race has long been extinct. On a dying planet starved for resources, the animal kingdom has evolved to establish a civilization composed of five competing nations. As the planet’s condition grows more dire, the nations reluctantly come together to forge a path toward survival. Inspired by designs for space exploration left behind by their human predecessors, the animals dedicate themselves to the ambitious quest of venturing out to a more hospitable planet, bidding Mother Earth farewell.</p>
+   <p class="rbstory">An elite crew groomed from the finest ranks of each nation embarks on a daring journey to the newly completed space station, proving Animal’s ability to survive in a space environment in preparation for the harrowing journey that lies ahead as animalkind’s only hope for a future. The fate of Earth’s last remaining children may be determined by the decisions of this small intrepid crew in the harsh environment of space, but the dangers ever encircling the explorers are closing in and it seems not all crewmembers are equally committed to the success of this crucial mission.</p>`],
   ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases of 3 rounds</b> (9 rounds). At the same time, each of you chases your own points and a secret role.</p>
    <p>The crew survives together only if the station holds out and Ground Control is funded at the end of every phase. If the crew survives, the player with the most points wins. If the mission fails, everyone loses${alien?' (except a Coward, see Roles)':''}.</p>
-   <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>`],
+   <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>${vign('crew_conflict')}`],
   ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.</li>
    <li>Health starts at 10. All score markers start at 0.</li>
    <li>Food, Power, O₂ and H₂O start at 20, the top of each track. Funding starts at $0.</li>
@@ -2268,7 +2354,7 @@ FW.rulebookHTML = function(s){
      Food, O₂ or H₂O in <b class="rbo">orange (6–12)</b>: everyone loses 1 health. In <b class="rbr">red (1–5)</b>: everyone loses 2. Power in orange makes O₂ and H₂O drop 1 more; in red, 2 more. Then add 1 Publicity to the Video Camera, and add anything your built upgrades collect.</li>
    <li><b>Reset.</b> A launched rocket docks at the Docking Bay. Take back your tokens (tokens in the Airlock stay${alien?', and so does a token in the Brig':''}). The first-player token passes clockwise.</li></ol>
    <p><b>After round 3 of each phase:</b> check funding (see Funding). The robot returns to its dock. ${alien?'A token in the Brig is sent home. ':''}Everyone draws or discards back to 3 cards.</p>`],
-  ['events','Event cards', `<p>Every event card does two jobs: its picture side is an <b>event</b> that can hit the station, and its colored strip is an <b>order</b> for cubes (see Getting cubes).</p>
+  ['events','Event cards', `${vign('o2_leak')}<p>Every event card does two jobs: its picture side is an <b>event</b> that can hit the station, and its colored strip is an <b>order</b> for cubes (see Getting cubes).</p>
    <ul><li><b>Ongoing breakdowns</b> (leaks, shorts, solar damage) go in the lane beside the room they hit: the O₂ Regulator, the H₂O Regulator, or the Space Walk for Power. Each one drains its track every round until someone fixes it. Cards cascade in the lane so every card's bubbles stay visible: the pink bubble is what it drains, the blue bubble is what it costs to fix.</li>
    <li><b>Hull breaches</b> open a numbered hatch. An open breach drains O₂ every round until someone patches it.</li>
    <li><b>One-time events</b> (food poisoning, cost overruns and so on) happen once.</li>
@@ -2286,27 +2372,28 @@ FW.rulebookHTML = function(s){
    <ul>${['lobby','food','robot','draw1'].map(room).join('')}
    ${single ? room('load') : `<li><b>Load (5 spots, one per cube color).</b> Take a color: every face-up order card showing that color goes on the rocket. A card showing two colors loads whole.</li>`}
    ${room('launch')}</ul>`],
-  ['cubes','Getting cubes', `<ol class="rbsteps"><li><b>Order.</b> At the Comm Link, send any cards from your hand to the Orders pile at Ground Control. Orders lie face up; anyone may look.</li>
+  ['cubes','Getting cubes', `${vign('rocket')}<ol class="rbsteps"><li><b>Order.</b> At the Comm Link, send any cards from your hand to the Orders pile at Ground Control. Orders lie face up; anyone may look.</li>
    <li><b>Load.</b> ${single?'At the Load space, choose which order cards go on the rocket, as many as fit.':'Take a Load spot to put every order showing that color on the rocket.'} The rocket holds 20 cubes. Food tokens from Food Shipment ride along and don't count. ${r.C6?'Orders that don\'t fit wait for the next flight.':'Orders that don\'t fit are discarded.'}</li>
    <li><b>Launch.</b> Take Launch to move the rocket to the launch pad (2). At the end of that round it docks at the Docking Bay (3).</li>
    <li><b>Unload.</b> At the Docking Bay, add the food to the Food track (each food token is worth 2 Food per player). You take 3 cubes, then each player clockwise takes 3, round after round, until the rocket is empty. The rocket then goes back to Ground Control.</li></ol>
    <p>The Nuclear Reactor and the Rec Room are the other ways to get the cubes you need.</p>`],
-  ['health','Life support and health', `<ul><li>Each track runs from 20 down to 0. Green is 13–20, orange 6–12, red 1–5.</li>
+  ['health','Life support and health', `${vign('medical')}<ul><li>Each track runs from 20 down to 0. Green is 13–20, orange 6–12, red 1–5.</li>
    <li>If a track hits 0, every player permanently loses a token, and their health resets to full.</li>
    <li>Health runs from 10 down. At 1 you are too weak to work: you have 1 fewer astronaut token each round until healed. At 0 you lose a token for good (it counts as dead), and your health resets to 10.</li>
    <li>The Medical Center gives 3 health.</li></ul>`],
-  ['funding','Funding', `<p>Send Research and Publicity to Ground Control through the Comm Link, then take Lobby Congress: each one sent becomes $100M of funding.</p>
+  ['funding','Funding', `${vign('earth_ground')}<p>Send Research and Publicity to Ground Control through the Comm Link, then take Lobby Congress: each one sent becomes $100M of funding.</p>
    <p>Funding must reach <b>${goals[0]}</b> by the end of Phase I, <b>${goals[1]}</b> by Phase II and <b>${goals[2]}</b> by Phase III. If it falls short at a phase end, the mission is over.</p>`],
   ['upgrades','Upgrades', `<p>At the Control Panel, build 1 face-up upgrade: pay its cost, move your Upgrades marker up 1, and put the card on the room it improves (Advertising Campaign and Streamlined Supply Chains have no room). Refill the row. Its effect starts right away and helps everyone.</p>
    <table class="rbt"><tr><th>Upgrade</th><th>Cost</th><th>Effect</th></tr>${FW.UPGRADES.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${esc(costText(r.C4&&u.costC4?u.costC4:u.cost))}</td><td>${esc(u.text)}</td></tr>`).join('')}</table>`],
-  ['roles','Roles', `<p>Your role is secret until the end. It adds bonus points.</p><ul>${FW.ROLES.filter(x=>alien||x.id!=='coward').map(x=>`<li><b>${esc(x.name)}.</b> ${esc(x.text)}</li>`).join('')}</ul>`],
-  ...(r.C7?[['spec','Specialties', `<p>Your specialty is face up and lasts all game.</p><ul>${FW.CHARACTERS.map(c=>`<li><b>${esc(c.name)}.</b> ${esc(c.text)}</li>`).join('')}</ul>`]]:[]),
+  ['roles','Roles', `<p>Your role is secret until the end. It adds bonus points.</p><div class="rbroles">${FW.ROLES.filter(x=>alien||x.id!=='coward').map(x=>`<div class="rbrole"><div class="rbart">${(A.roles||{})[x.id]||''}</div><div><b>${esc(x.name)}</b><span>${esc(x.text)}</span></div></div>`).join('')}</div>`],
+  ...(r.C7?[['spec','Specialties', `<p>Your specialty is face up and lasts all game.</p><div class="rbroles">${FW.CHARACTERS.map(c=>`<div class="rbrole"><div class="rbart">${(A.chars||{})[c.id]||''}</div><div><b>${esc(c.name)}</b><span>${esc(c.text)}</span></div></div>`).join('')}</div>`]]:[]),
   ['end','End of the game and scoring', `<p>The game ends after Phase III, when funding falls short at a phase end, or when every token is dead or sent home. Only a crew that survives Phase III with funding met can win.</p>
    <p>Score each of your four tracks with this table, lose 2 points for each of your tokens that died or was sent home, then add your role bonus.</p>${scoreRows()}`],
   ['level','Difficulty', `<p>Difficulty changes one thing only: how many events are revealed each round. Easy reveals phase + 0, Normal phase + 1 (the standard game), Hard phase + 3.${r.C8?' Player count adjusts it too: 3 players reveal 1 fewer, 5 or 6 players 1 more.':''}</p>
    <p>This game: <b>${esc(d.name)}</b>${s?`, ${n} players`:''}: ${ev.join(' / ')} events a round in Phases I / II / III. The Ground Control main screen shows the count for each phase.</p>`]
   ];
-  return `<div class="rulebook"><nav class="rbnav" data-nosym>${sections.map(([id,t])=>`<a href="#rb-${id}" data-rb="${id}">${esc(t)}</a>`).join('')}</nav>
+  const bg = FW.COLORS.map((c,i)=>[0,1,2].map(j=>{ const k=i*3+j; return `<span style="top:${(k*37)%100}%;${k%2?'right':'left'}:${(k*13)%9-3}%;transform:rotate(${(k*47)%60-30}deg) scaleX(${k%2?-1:1})">${FW.meeple(c.hex, 70+((k*17)%50), '')}</span>`; }).join('')).join('');
+  return `<div class="rulebook"><div class="rbcritters" aria-hidden="true">${bg}</div><nav class="rbnav" data-nosym>${sections.map(([id,t])=>`<a href="#rb-${id}" data-rb="${id}">${esc(t)}</a>`).join('')}</nav>
     <div class="rbbody">${sections.map(([id,t,h])=>`<section id="rb-${id}"><h3>${esc(t)}</h3>${h}</section>`).join('')}</div></div>`;
 };
 })();
@@ -2435,22 +2522,25 @@ function setupScreen(){
         <div class="count">${[3,4,5,6].map(n=>`<button data-n="${n}" class="${n===4?'on':''}">${n} players</button>`).join('')}</div>
         <div id="crew"></div>
       </section>
-      <section class="panel"><h2>Rules</h2>
+      <section class="panel"><h2>Game settings</h2>
+        <details class="ruleopts"><summary><b>Rule options</b><small id="ruleset">Streamlined rules (recommended). Tap to change.</small></summary>
         <div class="preset"><label><input type="radio" name="preset" value="streamlined" checked> Streamlined</label><label><input type="radio" name="preset" value="original"> Original</label></div>
-        <div id="switches">${FW.RULES.map(r=>`<label class="sw ${r.locked?'locked':''}"><input type="checkbox" data-rule="${r.id}" ${r.locked||!r.optional?'checked':''} ${r.locked?'disabled':''}><span><b>${r.id} · ${r.name}</b>${r.locked?' (base game)':r.optional?' (optional)':''}<small>${r.desc}</small></span></label>`).join('')}</div>
+        <div id="switches">${FW.RULES.map(r=>`<label class="sw ${r.locked?'locked':''}"><input type="checkbox" data-rule="${r.id}" ${r.locked||!r.optional?'checked':''} ${r.locked?'disabled':''}><span><b>${r.id} · ${r.name}</b>${r.locked?' (base game)':r.optional?' (optional)':''}<small>${r.desc}</small></span></label>`).join('')}</div></details>
         <h2>Difficulty</h2>
         <div class="diff">${Object.entries(FW.DIFFICULTY).map(([k,d])=>`<label><input type="radio" name="diff" value="${k}" ${k==='normal'?'checked':''}><span><b>${d.name}</b><small>${d.label}</small></span></label>`).join('')}</div>
         <label class="sw"><input type="checkbox" id="hide" checked><span><b>Pass-and-play privacy</b><small>Hide hands and roles until each player taps in.</small></span></label>
       </section>
     </div>
-    <div class="go"><button class="primary big" id="start">Start mission</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
+    <div class="go"><button class="primary big" id="start">Start mission</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button><button class="ghost" id="setup-rb">Rulebook</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
     <p class="fine">Crew names are placeholders. Prototype • one device, pass-and-play • stand-in art • online and turn-by-turn play come next.</p>
   </div>`;
   let n = 4;
   const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${c.animal}</small></div>`).join(''); };
   crew();
   $$('.count button').forEach(b=>b.onclick=()=>{ n=+b.dataset.n; $$('.count button').forEach(x=>x.classList.toggle('on',x===b)); crew(); });
-  $$('input[name=preset]').forEach(r=>r.onchange=()=>{ const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
+  const rset = () => { const on = $$('[data-rule]').filter(c=>!c.disabled && c.checked).length, all = $$('[data-rule]').filter(c=>!c.disabled).length; const pr = ($$('input[name=preset]').find(x=>x.checked)||{}).value; $('#ruleset').textContent = `${pr==='original'?'Original rules':'Streamlined rules (recommended)'} · ${on} of ${all} options on. Tap to change.`; };
+  $$('[data-rule]').forEach(c=>c.addEventListener('change', rset)); const srb = $('#setup-rb'); if(srb) srb.onclick = () => showRules();
+  $$('input[name=preset]').forEach(r=>r.onchange=()=>{ setTimeout(rset,0); const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
   $('#start').onclick = () => {
     const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
     const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
@@ -2518,7 +2608,8 @@ function lobbyModal(){
 }
 
 // ---------- main render ----------
-function render(){
+function render(){ setTimeout(drawChat, 0); return render0(); }
+function render0(){
   const s = app.s; if(!s){ setupScreen(); return; }
   document.body.className = 'game-mode';
   const pr = FW.prompt(s);
@@ -2560,7 +2651,7 @@ function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
   return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
-   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
@@ -2693,7 +2784,7 @@ function wireBoard(){
   });
   $$('[data-stack]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); const sys=el.dataset.stack; modal(`<h2>Ongoing ${sys==='solar'?'solar':sys==='o2'?'O₂':'H₂O'} events</h2><div class="cards">${s.stacks[sys].map(id=>FW.eventCard(id)).join('')}</div>`, {cls:'wide'}); });
   const b = id => $('#'+id);
-  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
+  const bc = b('b-chat'); if(bc) bc.onclick = () => toggleChat(); b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
   const bu = b('b-upgs'); if(bu) bu.onclick = () => { if(app.settings.upgHidden){ app.settings.upgHidden=false; save(); render(); } const u = $('#upgrades'); if(u) u.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block:'start'}); };
   const bo = b('b-orders'); if(bo) bo.onclick = () => modal(`<h2>Orders pile (face up)</h2><p>These cards become cubes on the rocket when loaded at Ground Control.</p><div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'sm'})).join('')||'<p>No orders yet.</p>'}</div>`, {cls:'wide'});
 }
@@ -3190,8 +3281,50 @@ function showSettings(){
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
     <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3.</li></ol>`, {cls:'wide'});
 }
+// ---------- table chat for online games (Shawna, Dec 16) ----------
+const chatUI = {open:false, seen:0, unread:0, as:null};
+function chatSeat(){ const ms = FW.net.mySeats||[]; if(chatUI.as!=null && ms.includes(chatUI.as)) return chatUI.as; return ms.length ? ms[0] : -1; }
+function chatColor(m){ const s = FW.net.state || app.s; const pl = s && m.p>=0 ? s.players[m.p] : null; return pl ? colorHex(pl) : '#8FA1BF'; }
+function chatName(m){ const s = FW.net.state || app.s; const pl = s && m.p>=0 ? s.players[m.p] : null; return pl ? pl.name : (m.p===-1 ? 'Watcher' : 'Crew'); }
+function chatList(){
+  const L = FW.net.chat||[];
+  if(!L.length) return `<p class="cempty">No messages yet. Say hi to your crew.</p>`;
+  return L.map(m=>{ const t = new Date(m.t||0); const hm = isNaN(t) ? '' : t.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); const me = m.uid===FW.net.uid;
+    return `<div class="cmsg ${me?'me':''}"><span class="cwho" style="color:${chatColor(m)}">${esc(chatName(m))}</span><span class="ctime">${hm}</span><div class="ctext">${esc(m.text)}</div></div>`; }).join('');
+}
+function drawChat(){
+  let el = $('#chat');
+  if(!FW.net.on){ if(el) el.remove(); return; }
+  const L = FW.net.chat||[];
+  if(chatUI.open) chatUI.seen = L.length;
+  const fresh = L.slice(chatUI.seen).filter(m=>m.uid!==FW.net.uid).length;
+  if(fresh>chatUI.unread && !chatUI.open){ try{ FW.sound.fx('card'); }catch(e){} }
+  chatUI.unread = chatUI.open ? 0 : fresh;
+  const btn = $('#b-chat'); if(btn){ btn.innerHTML = `Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}`; btn.setAttribute('aria-pressed', chatUI.open?'true':'false'); }
+  if(!chatUI.open){ if(el) el.hidden = true; return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'chat'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Table chat');
+    el.innerHTML = `<div class="chead"><b>Table chat</b><small>Everyone in this game sees it</small><button class="x" id="c-x" aria-label="Close chat">×</button></div><div class="clist" aria-live="polite"></div><div class="cerr" hidden></div><form class="cform"><span class="cas"></span><input id="c-in" maxlength="500" placeholder="Message the crew" autocomplete="off"><button class="primary sm" type="submit">Send</button></form>`;
+    document.body.appendChild(el);
+    $('#c-x', el).onclick = () => toggleChat(false);
+    $('.cform', el).onsubmit = async e => { e.preventDefault(); const inp = $('#c-in', el); const v = inp.value; if(!v.trim()) return; inp.value = ''; const ok = await FW.net.say(v, chatSeat()); if(!ok){ inp.value = v; drawChat(); } };
+  }
+  el.hidden = false;
+  const ms = FW.net.mySeats||[], st = FW.net.state || app.s;
+  const as = $('.cas', el);
+  as.innerHTML = ms.length>1 ? `<select id="c-as" aria-label="Send as">${ms.map(i=>`<option value="${i}" ${i===chatSeat()?'selected':''}>${esc(st.players[i].name)}</option>`).join('')}</select>` : '';
+  const sel = $('#c-as', el); if(sel) sel.onchange = () => { chatUI.as = +sel.value; };
+  const list = $('.clist', el); const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  list.innerHTML = chatList(); if(atBottom || !list.dataset.init){ list.scrollTop = list.scrollHeight; list.dataset.init = '1'; }
+  const er = $('.cerr', el); const denied = FW.net.chatErr && /permission|insufficient/i.test(String(FW.net.chatErr.message||FW.net.chatErr.code||FW.net.chatErr));
+  er.hidden = !FW.net.chatErr; er.textContent = denied ? 'Chat is waiting for the game server’s updated security rules.' : 'Chat could not reach the server. Try again in a moment.';
+}
+function toggleChat(force){ chatUI.open = force==null ? !chatUI.open : force; drawChat(); if(chatUI.open){ const i = $('#c-in'); if(i && matchMedia('(pointer:fine)').matches) i.focus(); } }
+FW.net.onChat = () => drawChat();
+FW.chatUI = chatUI;
+
 function showRules(){
-  const m = modal(`<h2>Farewell rulebook</h2>${FW.rulebookHTML(app.s)}`, {cls:'wide rbmodal', nomin:true});
+  const m = modal(`<h2>Farewell rulebook</h2>${FW.rulebookHTML(document.body.classList.contains('setup-mode') ? null : app.s)}`, {cls:'wide rbmodal', nomin:true});
   m.querySelectorAll('[data-rb]').forEach(a=>a.onclick = e => { e.preventDefault(); const t = m.querySelector('#rb-'+a.dataset.rb); if(t) t.scrollIntoView({behavior:'smooth', block:'start'}); });
 }
 FW.showRules = showRules;

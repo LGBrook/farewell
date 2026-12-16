@@ -121,22 +121,25 @@ function setupScreen(){
         <div class="count">${[3,4,5,6].map(n=>`<button data-n="${n}" class="${n===4?'on':''}">${n} players</button>`).join('')}</div>
         <div id="crew"></div>
       </section>
-      <section class="panel"><h2>Rules</h2>
+      <section class="panel"><h2>Game settings</h2>
+        <details class="ruleopts"><summary><b>Rule options</b><small id="ruleset">Streamlined rules (recommended). Tap to change.</small></summary>
         <div class="preset"><label><input type="radio" name="preset" value="streamlined" checked> Streamlined</label><label><input type="radio" name="preset" value="original"> Original</label></div>
-        <div id="switches">${FW.RULES.map(r=>`<label class="sw ${r.locked?'locked':''}"><input type="checkbox" data-rule="${r.id}" ${r.locked||!r.optional?'checked':''} ${r.locked?'disabled':''}><span><b>${r.id} · ${r.name}</b>${r.locked?' (base game)':r.optional?' (optional)':''}<small>${r.desc}</small></span></label>`).join('')}</div>
+        <div id="switches">${FW.RULES.map(r=>`<label class="sw ${r.locked?'locked':''}"><input type="checkbox" data-rule="${r.id}" ${r.locked||!r.optional?'checked':''} ${r.locked?'disabled':''}><span><b>${r.id} · ${r.name}</b>${r.locked?' (base game)':r.optional?' (optional)':''}<small>${r.desc}</small></span></label>`).join('')}</div></details>
         <h2>Difficulty</h2>
         <div class="diff">${Object.entries(FW.DIFFICULTY).map(([k,d])=>`<label><input type="radio" name="diff" value="${k}" ${k==='normal'?'checked':''}><span><b>${d.name}</b><small>${d.label}</small></span></label>`).join('')}</div>
         <label class="sw"><input type="checkbox" id="hide" checked><span><b>Pass-and-play privacy</b><small>Hide hands and roles until each player taps in.</small></span></label>
       </section>
     </div>
-    <div class="go"><button class="primary big" id="start">Start mission</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
+    <div class="go"><button class="primary big" id="start">Start mission</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button><button class="ghost" id="setup-rb">Rulebook</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
     <p class="fine">Crew names are placeholders. Prototype • one device, pass-and-play • stand-in art • online and turn-by-turn play come next.</p>
   </div>`;
   let n = 4;
   const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${c.animal}</small></div>`).join(''); };
   crew();
   $$('.count button').forEach(b=>b.onclick=()=>{ n=+b.dataset.n; $$('.count button').forEach(x=>x.classList.toggle('on',x===b)); crew(); });
-  $$('input[name=preset]').forEach(r=>r.onchange=()=>{ const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
+  const rset = () => { const on = $$('[data-rule]').filter(c=>!c.disabled && c.checked).length, all = $$('[data-rule]').filter(c=>!c.disabled).length; const pr = ($$('input[name=preset]').find(x=>x.checked)||{}).value; $('#ruleset').textContent = `${pr==='original'?'Original rules':'Streamlined rules (recommended)'} · ${on} of ${all} options on. Tap to change.`; };
+  $$('[data-rule]').forEach(c=>c.addEventListener('change', rset)); const srb = $('#setup-rb'); if(srb) srb.onclick = () => showRules();
+  $$('input[name=preset]').forEach(r=>r.onchange=()=>{ setTimeout(rset,0); const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
   $('#start').onclick = () => {
     const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
     const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
@@ -204,7 +207,8 @@ function lobbyModal(){
 }
 
 // ---------- main render ----------
-function render(){
+function render(){ setTimeout(drawChat, 0); return render0(); }
+function render0(){
   const s = app.s; if(!s){ setupScreen(); return; }
   document.body.className = 'game-mode';
   const pr = FW.prompt(s);
@@ -246,7 +250,7 @@ function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
   return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
-   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
@@ -379,7 +383,7 @@ function wireBoard(){
   });
   $$('[data-stack]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); const sys=el.dataset.stack; modal(`<h2>Ongoing ${sys==='solar'?'solar':sys==='o2'?'O₂':'H₂O'} events</h2><div class="cards">${s.stacks[sys].map(id=>FW.eventCard(id)).join('')}</div>`, {cls:'wide'}); });
   const b = id => $('#'+id);
-  b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
+  const bc = b('b-chat'); if(bc) bc.onclick = () => toggleChat(); b('b-undo').onclick = undo; const bs = b('b-seats'); if(bs) bs.onclick = () => lobbyModal(); b('b-rules').onclick = showRules; b('b-settings').onclick = showSettings; b('b-help').onclick = showHelp; b('b-menu').onclick = showMenu; b('b-sound').onclick = () => { app.settings.sound.on = !app.settings.sound.on; save(); render(); if(app.settings.sound.on) FW.sound.chime(); };
   const bu = b('b-upgs'); if(bu) bu.onclick = () => { if(app.settings.upgHidden){ app.settings.upgHidden=false; save(); render(); } const u = $('#upgrades'); if(u) u.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block:'start'}); };
   const bo = b('b-orders'); if(bo) bo.onclick = () => modal(`<h2>Orders pile (face up)</h2><p>These cards become cubes on the rocket when loaded at Ground Control.</p><div class="cards">${s.orders.map(id=>FW.eventCard(id,{cls:'sm'})).join('')||'<p>No orders yet.</p>'}</div>`, {cls:'wide'});
 }
@@ -876,8 +880,50 @@ function showSettings(){
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
     <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3.</li></ol>`, {cls:'wide'});
 }
+// ---------- table chat for online games (Shawna, Dec 16) ----------
+const chatUI = {open:false, seen:0, unread:0, as:null};
+function chatSeat(){ const ms = FW.net.mySeats||[]; if(chatUI.as!=null && ms.includes(chatUI.as)) return chatUI.as; return ms.length ? ms[0] : -1; }
+function chatColor(m){ const s = FW.net.state || app.s; const pl = s && m.p>=0 ? s.players[m.p] : null; return pl ? colorHex(pl) : '#8FA1BF'; }
+function chatName(m){ const s = FW.net.state || app.s; const pl = s && m.p>=0 ? s.players[m.p] : null; return pl ? pl.name : (m.p===-1 ? 'Watcher' : 'Crew'); }
+function chatList(){
+  const L = FW.net.chat||[];
+  if(!L.length) return `<p class="cempty">No messages yet. Say hi to your crew.</p>`;
+  return L.map(m=>{ const t = new Date(m.t||0); const hm = isNaN(t) ? '' : t.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); const me = m.uid===FW.net.uid;
+    return `<div class="cmsg ${me?'me':''}"><span class="cwho" style="color:${chatColor(m)}">${esc(chatName(m))}</span><span class="ctime">${hm}</span><div class="ctext">${esc(m.text)}</div></div>`; }).join('');
+}
+function drawChat(){
+  let el = $('#chat');
+  if(!FW.net.on){ if(el) el.remove(); return; }
+  const L = FW.net.chat||[];
+  if(chatUI.open) chatUI.seen = L.length;
+  const fresh = L.slice(chatUI.seen).filter(m=>m.uid!==FW.net.uid).length;
+  if(fresh>chatUI.unread && !chatUI.open){ try{ FW.sound.fx('card'); }catch(e){} }
+  chatUI.unread = chatUI.open ? 0 : fresh;
+  const btn = $('#b-chat'); if(btn){ btn.innerHTML = `Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}`; btn.setAttribute('aria-pressed', chatUI.open?'true':'false'); }
+  if(!chatUI.open){ if(el) el.hidden = true; return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'chat'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Table chat');
+    el.innerHTML = `<div class="chead"><b>Table chat</b><small>Everyone in this game sees it</small><button class="x" id="c-x" aria-label="Close chat">×</button></div><div class="clist" aria-live="polite"></div><div class="cerr" hidden></div><form class="cform"><span class="cas"></span><input id="c-in" maxlength="500" placeholder="Message the crew" autocomplete="off"><button class="primary sm" type="submit">Send</button></form>`;
+    document.body.appendChild(el);
+    $('#c-x', el).onclick = () => toggleChat(false);
+    $('.cform', el).onsubmit = async e => { e.preventDefault(); const inp = $('#c-in', el); const v = inp.value; if(!v.trim()) return; inp.value = ''; const ok = await FW.net.say(v, chatSeat()); if(!ok){ inp.value = v; drawChat(); } };
+  }
+  el.hidden = false;
+  const ms = FW.net.mySeats||[], st = FW.net.state || app.s;
+  const as = $('.cas', el);
+  as.innerHTML = ms.length>1 ? `<select id="c-as" aria-label="Send as">${ms.map(i=>`<option value="${i}" ${i===chatSeat()?'selected':''}>${esc(st.players[i].name)}</option>`).join('')}</select>` : '';
+  const sel = $('#c-as', el); if(sel) sel.onchange = () => { chatUI.as = +sel.value; };
+  const list = $('.clist', el); const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  list.innerHTML = chatList(); if(atBottom || !list.dataset.init){ list.scrollTop = list.scrollHeight; list.dataset.init = '1'; }
+  const er = $('.cerr', el); const denied = FW.net.chatErr && /permission|insufficient/i.test(String(FW.net.chatErr.message||FW.net.chatErr.code||FW.net.chatErr));
+  er.hidden = !FW.net.chatErr; er.textContent = denied ? 'Chat is waiting for the game server’s updated security rules.' : 'Chat could not reach the server. Try again in a moment.';
+}
+function toggleChat(force){ chatUI.open = force==null ? !chatUI.open : force; drawChat(); if(chatUI.open){ const i = $('#c-in'); if(i && matchMedia('(pointer:fine)').matches) i.focus(); } }
+FW.net.onChat = () => drawChat();
+FW.chatUI = chatUI;
+
 function showRules(){
-  const m = modal(`<h2>Farewell rulebook</h2>${FW.rulebookHTML(app.s)}`, {cls:'wide rbmodal', nomin:true});
+  const m = modal(`<h2>Farewell rulebook</h2>${FW.rulebookHTML(document.body.classList.contains('setup-mode') ? null : app.s)}`, {cls:'wide rbmodal', nomin:true});
   m.querySelectorAll('[data-rb]').forEach(a=>a.onclick = e => { e.preventDefault(); const t = m.querySelector('#rb-'+a.dataset.rb); if(t) t.scrollIntoView({behavior:'smooth', block:'start'}); });
 }
 FW.showRules = showRules;
