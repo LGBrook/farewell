@@ -557,10 +557,14 @@ ol.help li{margin:6px 0;line-height:1.4}
 .berthlink{position:absolute;width:10px;height:18px;background:#2B3F63}
 .aarrow{pointer-events:none;z-index:2}
 /* dock token picker */
-.tokgrp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;min-height:0;border-radius:12px}
+.tokgrp{display:flex;flex-direction:row;align-items:center;gap:6px;padding:4px 10px;min-height:0;border-radius:999px}
 .tokgrp.on{border-color:#FFD66B;box-shadow:0 0 0 2px #FFD66B inset;background:#1B2B48}
 .tokgrp.spent{opacity:.6}
-.tokgrp small{font-size:10.5px;color:var(--mute)}
+.tokgrp small{font-size:12px;color:var(--mute);white-space:nowrap}
+#dock.turnstack{display:block}
+#dock.turnstack .tokrow{gap:6px;margin-top:4px}
+#dock.turnstack .tokrow>button:not(.tokgrp){min-height:32px;padding:4px 12px}
+#dock.turnstack .hand{max-width:none;padding-top:14px}
 .tkicons{display:flex;gap:2px;align-items:flex-end}
 .tki.used{opacity:.28;filter:grayscale(.7)}
 .airtok{display:inline-flex;border:2px dashed #7B61C9;border-radius:8px;padding:1px}

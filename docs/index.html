@@ -564,10 +564,14 @@ ol.help li{margin:6px 0;line-height:1.4}
 .berthlink{position:absolute;width:10px;height:18px;background:#2B3F63}
 .aarrow{pointer-events:none;z-index:2}
 /* dock token picker */
-.tokgrp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;min-height:0;border-radius:12px}
+.tokgrp{display:flex;flex-direction:row;align-items:center;gap:6px;padding:4px 10px;min-height:0;border-radius:999px}
 .tokgrp.on{border-color:#FFD66B;box-shadow:0 0 0 2px #FFD66B inset;background:#1B2B48}
 .tokgrp.spent{opacity:.6}
-.tokgrp small{font-size:10.5px;color:var(--mute)}
+.tokgrp small{font-size:12px;color:var(--mute);white-space:nowrap}
+#dock.turnstack{display:block}
+#dock.turnstack .tokrow{gap:6px;margin-top:4px}
+#dock.turnstack .tokrow>button:not(.tokgrp){min-height:32px;padding:4px 12px}
+#dock.turnstack .hand{max-width:none;padding-top:14px}
 .tkicons{display:flex;gap:2px;align-items:flex-end}
 .tki.used{opacity:.28;filter:grayscale(.7)}
 .airtok{display:inline-flex;border:2px dashed #7B61C9;border-radius:8px;padding:1px}
@@ -644,7 +648,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .sym svg{width:1.25em;height:1.25em}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 00:19 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 00:32 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2522,7 +2526,7 @@ function renderDock(s, pr, who){
     const kinds = [['astro','Astronauts',r.astro,u.astro],['gc','Ground Control',r.gc,u.gc],['robot','Robot',r.robot,u.robot],['air','In the Airlock',r.air,0]].filter(k=>k[2]+k[3]>0);
     const live = kinds.filter(k=>k[2]>0).map(k=>k[0]);
     if(!app.token || !live.includes(app.token)) app.token = live[0]||null;
-    const icon = (k, on) => k==='gc' ? FW.gcToken(col, 34, p.name) : k==='robot' ? FW.robotIcon(30) : k==='air' ? `<span class="airtok">${FW.meeple(col,30,p.name)}</span>` : FW.meeple(col, 32, p.name);
+    const icon = (k, on) => k==='gc' ? FW.gcToken(col, 20, p.name) : k==='robot' ? FW.robotIcon(18) : k==='air' ? `<span class="airtok">${FW.meeple(col,18,p.name)}</span>` : FW.meeple(col, 20, p.name);
     const groups = kinds.map(([k,lab,left,used])=>`<button class="tokgrp ${app.token===k?'on':''} ${left?'':'spent'}" data-tok="${k}" ${left?'':'disabled'} title="${lab}: ${left} left${used?`, ${used} used`:''}">
       <span class="tkicons">${Array.from({length:left},()=>`<span class="tki">${icon(k)}</span>`).join('')}${Array.from({length:used},()=>`<span class="tki used">${icon(k)}</span>`).join('')}</span><small>${lab} · ${left} left</small></button>`).join('');
     d.innerHTML = `<div class="dock-head"><b style="color:${col}">${esc(p.name)}’s turn</b><small>Pick a token, then tap a glowing space. Hover a dark space to see why it is closed.</small>${mine}</div>
@@ -2541,6 +2545,7 @@ function renderDock(s, pr, who){
     promptModal(s, pr);
   }
   d.classList.toggle('handhidden', !!app.settings.handHidden);
+  d.classList.toggle('turnstack', pr.type==='turn');
   const bh = $('#b-hidehand'); if(bh) bh.onclick = () => { app.settings.handHidden = !app.settings.handHidden; save(); renderDock(app.s, FW.prompt(app.s), actor()); padForDock(); };
   const bm = $('#b-mine'); if(bm) bm.onclick = () => modal(`<h2>${esc(p.name)}’s secret cards</h2><div class="cards">${FW.roleCard(p.role)}${p.character?FW.charCard(p.character):''}</div><p class="fine">Keep your role secret. It changes how you score.</p>`, {cls:'wide'});
 }
