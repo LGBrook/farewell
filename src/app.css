@@ -527,7 +527,7 @@ ol.help li{margin:6px 0;line-height:1.4}
 .tile.expoff .exptag{background:#2B3F63;color:#FFD66B}
 
 /* ===== online build (Dec 15): meeples, GC load/launch, dock tokens, reasons, zoom, minimize, wallets ===== */
-.gcstage{height:820px}
+.gcstage{height:840px}
 .meeple{display:inline-block;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
 .gctok{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2B3F63,#0B1220);border:2px solid var(--pc);box-sizing:border-box}
 .gcs.g7 .spot .gctok,.lspot .gctok{border-width:1.5px}
@@ -763,3 +763,17 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 #chat .cform input{flex:1;min-width:0}
 #chat .cform select{max-width:110px}
 @media (max-width:700px){ #chat{left:8px;right:8px;width:auto;top:auto;bottom:calc(46vh + 8px);max-height:40vh} }
+
+/* Ground Control card slots at real card size (1.5 px/mm: portrait 95x133, landscape 133x95) */
+.gcstage .upg7 .urow{display:flex;gap:10px;flex-wrap:nowrap}
+.gcstage .upg7 .usub{font-size:10px;color:#8FA1BF;font-weight:400;margin-left:6px}
+.uslot2{position:relative;flex:none;border:1.5px dashed #9B86E0;border-radius:7px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#8FA1BF;font-size:9px}
+.ucard{position:absolute;inset:-1.5px;border-radius:7px;overflow:hidden;background:linear-gradient(135deg,#3B2A78,#231A4D);border:2px solid #9B86E0;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+.ucard .uart{position:absolute;left:0;top:0;width:100%;height:64%;overflow:hidden}
+.ucard .uart svg{display:block;width:100%;height:auto}
+.ucard .uname{position:absolute;left:0;right:0;bottom:0;padding:3px 5px;font-family:var(--head);font-size:9.5px;font-weight:700;line-height:1.1;color:#fff;background:rgba(35,26,77,.92)}
+.oslot2{position:relative;flex:none;border:1.5px dashed #5B6B86;border-radius:7px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#8FA1BF;font-size:9px;font-weight:700}
+.oslot2 .ocard{position:absolute;width:95px;height:133px;overflow:hidden;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.oslot2 .ocard .card{zoom:.3167;pointer-events:none}
+.oslot2 .ocount{position:absolute;right:-8px;top:-8px;z-index:2;min-width:24px;height:24px;border-radius:12px;background:var(--gold);color:#1B1500;font-size:13px;display:flex;align-items:center;justify-content:center}
+.oslot2{margin-right:14px}

@@ -9,7 +9,8 @@ const colorHex = p => FW.COLORS.find(c=>c.id===p.color).hex;
 const animal = p => FW.COLORS.find(c=>c.id===p.color).animal;
 
 // ---------- persistence ----------
-function save(){ if(FW.net && FW.net.on){ try{ localStorage.setItem(SAVE_KEY+'-settings', JSON.stringify(app.settings)); }catch(e){} return; } try{ localStorage.setItem(SAVE_KEY, JSON.stringify({s:app.s, undo:app.undo.slice(-15), record:app.record, settings:app.settings, seenReveal:app.seenReveal})); }catch(e){} }
+function markSeen(st){ if(!st) return; if(st.step==="actions") app.seenReveal = `${st.phase}.${st.round}`; if(st.cleanup) app.seenCleanup = st.cleanup.key; }
+function save(){ if(FW.net && FW.net.on){ try{ localStorage.setItem(SAVE_KEY+'-settings', JSON.stringify(app.settings)); }catch(e){} return; } try{ localStorage.setItem(SAVE_KEY, JSON.stringify({s:app.s, undo:app.undo.slice(-15), record:app.record, settings:app.settings, seenReveal:app.seenReveal, seenCleanup:app.seenCleanup})); }catch(e){} }
 function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){ return null; } }
 
 // ---------- move dispatch ----------
@@ -155,7 +156,7 @@ function setupScreen(){
   const bj = $('#join'); if(bj) bj.onclick = () => { const m = modal(`<h2>Join an online game</h2><p>Type the 5-letter game code, or just open the game link you were sent.</p><input id="jcode" maxlength="5" autocapitalize="characters" style="font-size:22px;letter-spacing:.2em;text-transform:uppercase;width:10em"><div class="choices"><button class="primary" id="jgo">Join</button></div>`, {nomin:true});
     $('#jgo',m).onclick = () => { const code = $('#jcode',m).value.trim().toUpperCase(); if(code.length!==5) return toast('Game codes have 5 letters.','bad'); closeModal(); location.hash = 'g='+code; openOnline(code, true); }; };
   $('#tut').onclick = () => { app.settings.hideHands = false; startGame({players: FW.COLORS.slice(0,3).map(c=>({name:c.crew,color:c.id})), rules:{C3:true,C4:true,C5:true,C6:true}, difficulty:'easy', seed: 7}); startTutorial(); };
-  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.viewer=null; render(); };
+  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); app.viewer=null; render(); };
 }
 function startGame(opts){
   opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0;
@@ -172,10 +173,12 @@ async function openOnline(code, showSeats){
     const g = await FW.net.peek(code);
     if(!g){ toast('No game with code '+code+'.', 'bad'); location.hash=''; return setupScreen(); }
     app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null; app.s = null; app.lobbyShown = !showSeats;
-    let first = true;
+    let first = true, caughtUp = false;
     await FW.net.open(code, what => {
       if(what==='bad'){ FW.net.close(); toast('That game’s setup is damaged, so it can’t be opened.', 'bad'); location.hash=''; return setupScreen(); }
       const N = FW.net; app.s = N.state;
+      // Shawna (Dec 16): opening or refreshing a game jumps straight to the present; reveal and end-of-round animations only play for moves that arrive while you watch
+      if(what==='moves' && !caughtUp){ caughtUp = true; markSeen(app.s); }
       const recs = N.records||[];
       app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date(recs[0]?recs[0].t:Date.now()).toISOString(), t0:recs[0]?recs[0].t:Date.now(), opts:N.game.opts, online:code,
         moves:recs.map(r=>{ try{ return {m:JSON.parse(r.m), t:r.t-(recs[0].t)}; }catch(e){ return null; } }).filter(Boolean), undos:0};
@@ -317,7 +320,11 @@ function gcPanel(s){
     const launch = G.spaces.launch ? tile('launch', 0).replace(/style="left:[^"]*"/, `style="left:${ltx.toFixed(0)}px;top:${LD.y}px;width:${(W-50-ltx).toFixed(0)}px;height:${(RK.H+10).toFixed(0)}px"`) : '';
     lane = paths + base + tower + spot(1, r1x, r1y) + spot(2, r2x, r2y) + launch;
   }
-  const upgTray = `<button class="gcs tray7 upg7" id="b-upgs" style="left:50px;top:676px;width:300px;height:120px"><span class="thead"><span class="ticon" style="background:#9B86E0">${(FW.BOARD7||{}).up18||''}</span><b>Upgrades</b></span><span class="orow">${s.upgradeRow.map(id=>`<span class="uslot" title="${esc(H.upg(id).name)}">${esc(H.upg(id).name)}</span>`).join('')}</span><small>Upgrade market: face-up cards waiting to be built. Tap to see them.</small></button>`;
+  // Real card sizes (Shawna, Dec 16): Ground Control is printed at 1.5 px/mm, so a poker card (63.5 x 88.9 mm) is 95 x 133 px.
+  // Upgrade cards are landscape (they lie over the room they improve on the station), event/order cards portrait.
+  const CW = 95, CHH = 133;
+  const ucard = id => { const u = H.upg(id); const art = ((FW.ART||{}).upgrades||{})[id]||''; return `<span class="ucard" title="${esc(u.name)}"><span class="uart">${art}</span><span class="uname">${esc(u.name)}</span></span>`; };
+  const upgTray = `<button class="gcs tray7 upg7" id="b-upgs" style="left:50px;top:690px;width:${4*CHH+3*10+26}px;height:${CW+46}px"><span class="thead"><span class="ticon" style="background:#9B86E0">${(FW.BOARD7||{}).up18||''}</span><b>Upgrade market</b><small class="usub">face up, real card size · tap to see them</small></span><span class="orow urow">${[0,1,2,3].map(k=>{ const id = s.upgradeRow[k]; return `<span class="uslot2" style="width:${CHH}px;height:${CW}px">${id?ucard(id):'<small>empty</small>'}</span>`; }).join('')}</span></button>`;
   return `<div class="gc7">${zoomCtl('gc')}
     <div id="gcwrap"><div id="gcsizer"><div class="gcstage">
       ${G.floor||''}
@@ -328,8 +335,8 @@ function gcPanel(s){
         <div class="fhead2">${G.icons.coin||''}<span>FUNDING ($100M) · PHASES AND ROUNDS</span><b>Crew has ${FW.money(s.funding)}</b></div>
         <div class="fund2">${cells}</div><div class="phs2">${ph}</div></div>
       ${main.map(tile).join('')}
-      <button class="gcs tray7" id="b-orders" style="left:50px;top:490px;width:300px;height:170px"><span class="thead">${G.icons.inbox||''}<b>Orders</b></span>
-        <span class="orow"><span class="oslot">${s.orders.length?`<b>${s.orders.length}</b>`:''}ORDERS</span><small>${s.orders.length} card${s.orders.length===1?'':'s'} from the Comm Link, laid face up so everyone sees what is ordered. Tap to look.</small></span></button>
+      <button class="gcs tray7" id="b-orders" style="left:50px;top:486px;width:300px;height:190px"><span class="thead">${G.icons.inbox||''}<b>Orders</b></span>
+        <span class="orow"><span class="oslot2" style="width:${CW}px;height:${CHH}px">${s.orders.length ? s.orders.slice(-3).map((id,k,a)=>`<span class="ocard" style="left:${k*5}px;top:${k*4}px">${FW.eventCard(id)}</span>`).join('') + `<b class="ocount">${s.orders.length}</b>` : '<small>ORDERS</small>'}</span><small>${s.orders.length} card${s.orders.length===1?'':'s'} from the Comm Link, laid face up so everyone sees what is ordered. Tap to look.</small></span></button>
       ${loadTile}${lane}${upgTray}
       
     </div></div></div>
@@ -349,7 +356,7 @@ function wireZoom(){
 function fitGC(){
   const wrap = $('#gcwrap'), sc = $('#gcwrap .gcstage'); if(!wrap||!sc) return;
   const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/1400, w<700 ? 0.5 : 0)) * zoomOf('gc');
-  sc.style.transform = `scale(${k})`; wrap.style.height = (820*k)+'px'; wrap.classList.toggle('pan', 1400*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (1400*k)+'px';
+  sc.style.transform = `scale(${k})`; wrap.style.height = (840*k)+'px'; wrap.classList.toggle('pan', 1400*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (1400*k)+'px';
 }
 window.addEventListener('resize', ()=>{ if(app.s) fitGC(); });
 
