@@ -350,7 +350,7 @@ function legend8(s){
   const B = FW.BOARD7, B8 = FW.BOARD8; if(!B) return '';
   const alien = s && s.rules && !s.rules.C2;
   return `<div class="b8legend" data-nosym><div class="lg-g"><span class="lgh">ROOMS BY WHAT THEY GIVE</span>${B8.groups.map(g=>`<span><i style="background:${g.color}">${g.icon}</i>${esc(g.text)}</span>`).join('')}</div></div>
-    <div class="b8legend icons" data-nosym><div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
+    <div class="b8legend icons" data-nosym><div class="lg-e"><span class="lgh">ELEMENTS (CUBES)</span>${FW.RES.map(k=>`<span>${cube(k,18)}${esc(FW.RES_INFO[k].name)}</span>`).join('')}</div><div class="lg-i">${B.legend.filter(l=>alien || !/brig/i.test(l.text)).map(l=>`<span>${l.icon}${esc(l.text)}</span>`).join('')}</div></div>`;
 }
 FW.boardHTML = function(s){
   const B8 = FW.BOARD8; if(!B8) return FW.boardHTML7(s);

@@ -684,7 +684,10 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .b8legend .lg-g span{color:#fff;font-weight:700;font-size:11px}
 .b8legend .lg-g .lgh{font-size:9.5px;letter-spacing:.12em;color:var(--dim)}
 .b8legend .lg-g i{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
-.b8legend.icons{top:640px;width:290px}
+.b8legend.icons{top:664px;width:290px}
+.b8legend .lg-e{display:flex;flex-wrap:wrap;gap:5px 12px;background:#0F1B33;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.b8legend .lg-e .lgh{width:100%;font-size:9.5px;letter-spacing:.12em;color:var(--dim);font-weight:700}
+.b8legend .lg-e span{color:#fff;font-weight:700;font-size:11px}
 .b8legend .lg-i{display:flex;flex-wrap:wrap;gap:4px 12px;background:rgba(19,33,59,.85);border:1px solid var(--line);border-radius:10px;padding:8px}
 .tile.t8.dock .tin{padding-left:var(--dockpad)}
 .tile.t8.dock{background:#13213B}
