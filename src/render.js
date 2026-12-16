@@ -106,9 +106,9 @@ FW.upgradeCard = function(id, s, p, opts={}){
   const needTxt = Object.entries(need).map(([k,n])=>`${n} ${k==='R'?'Research':FW.RES_INFO[k].name}`).join(', ');
   const status = p ? `<div class="have ${ok?'ok':''}">${ok?`${esc(p.name)} can build this`:`${esc(p.name)} has ${have} of ${total} · needs ${needTxt}`}</div>` : '';
   // the real card face on top (Shawna, Dec 16: show what it actually looks like), then the full text and have/need
-  return `<div class="card upgrade uface-card ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}">
-    <div class="main"><div class="ufbig">${FW.upgFace(s, id)}</div><div class="effect">${esc(text)}</div>
-    ${status}<div class="bar cost"><span>Cost</span><span class="cost">${icons.join('')}</span></div></div></div>`;
+  // just the card itself (action tile + cost banner), shown big, with a have/need line under it (Shawna, Dec 16)
+  return `<div class="card upgrade uface-card ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}" title="${esc(u.name)}: ${esc(text)}">
+    <div class="ufbig">${FW.upgFace(s, id)}</div>${status}</div>`;
 };
 FW.roleCard = function(id){
   const r = FW.ROLES.find(x=>x.id===id) || FW.ALIEN;

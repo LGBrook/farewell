@@ -870,9 +870,24 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .card.upgrade.uface-card .ufbig{width:178px!important;height:127px!important;transform:scale(1.6854);transform-origin:0 0;margin-bottom:87px;overflow:visible}
 .card.upgrade.uface-card .ufbig>.uface{transform:none!important}
 .toks{align-items:flex-end}.tkm{display:inline-flex;align-items:flex-end}.tkm svg{display:block}.tkm.air{opacity:.75;outline:2px dashed var(--pc);outline-offset:1px;border-radius:4px}
+
+.swcards{display:flex;flex-direction:column;gap:8px}
+.swrow{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.04);border:1px solid #2B3F63;border-radius:10px;padding:6px 8px}
+.swctl{display:flex;flex-direction:column;gap:6px;min-width:0}
+.swctl .seg{display:flex;flex-wrap:wrap;gap:4px}
+.swctl .seg button{border:1px solid #3B4F73;background:transparent;color:inherit;border-radius:8px;padding:5px 9px;font:inherit;font-size:13px;cursor:pointer}
+.swctl .seg button.on{background:#2BB3A8;border-color:#2BB3A8;color:#06232A;font-weight:700}
+.swgive{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.robotdock{display:inline-flex;margin:2px 0}
+.card.upgrade.uface-card{height:auto;min-height:0;width:300px;padding:0;background:transparent;border:none;box-shadow:none;display:flex;flex-direction:column;gap:6px;overflow:visible}
+.card.upgrade.uface-card .ufbig{margin-bottom:87px;border-radius:12px}
+.card.upgrade.uface-card .have{margin:0;padding:6px 10px;border-radius:8px;font-size:14px;font-weight:700;background:#F3D9A4;color:#3A2A0A}
+.card.upgrade.uface-card .have.ok{background:#CDEFD9;color:#0F4D2E}
+.card.upgrade.uface-card.afford .ufbig .uface{box-shadow:0 0 0 3px #2BB3A8}
+.card.upgrade.uface-card.sel .ufbig .uface{box-shadow:0 0 0 4px #FFD66B}.card.upgrade.uface-card.pickable{cursor:pointer}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:58 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 20:05 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -1352,6 +1367,10 @@ FW.prompt = function(s){
 function apply(s, m){
   if(s.over) return 'The game is over.';
   // queued prompts first
+  if(m.type==='flow'){   // switch an older game to the one-window spacewalk (only between spacewalks)
+    if(s.walk || s.queue.some(q=>/^walk/.test(q.type))) return 'A spacewalk is still going on.';
+    s.walkV = 2; return null;
+  }
   if(s.queue.length && m.type!=='wish'){
     const q = s.queue[0];
     if(m.type!=='answer') return 'Answer the current question first.';
@@ -1578,7 +1597,22 @@ function useAirlockToken(s, m){
   if(!a.cube) s.queue.push({type:'gainCube', player:i, why:'Spacewalk'});
   if(s.walkV>=2){
     s.walk = {walkers, lead:i, solo:{}, joint:[], fixed:0, asks:[]};
-    if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
+    if(Array.isArray(a.repairs)){
+      // one window (Shawna, Dec 16): cube + every repair decided together; partner then answers the asks once
+      const partner = walkers.find(j=>j!==i); const seen = new Set();
+      for(const r of a.repairs){
+        const id = +r.card; if(!s.stacks.solar.includes(id) || seen.has(id)) return 'Choose active solar events.'; seen.add(id);
+        const cost = fixCost(p, ev(id).fix, r.omit);
+        const give = {}; RES.forEach(x=>{ const g=Math.max(0, Math.min(cost[x]||0, +((r.give||{})[x])||0)); if(g) give[x]=g; });
+        if(!hasCubes(p, give)) return 'You do not have enough cubes for those repairs.';
+        const rest = {}; RES.forEach(x=>{ const d=(cost[x]||0)-(give[x]||0); if(d>0) rest[x]=d; });
+        if(sumVals(rest)>0 && partner==null) return 'Pay the whole cost: nobody else is out with you.';
+        payCubes(p, give);
+        if(!sumVals(rest)) fixSolar(s, id, [i]); else s.walk.asks.push({card:id, give, rest});
+      }
+      walkHandOff(s, i, true);
+    }
+    else if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
     else walkHandOff(s, i, true);
   } else {   // games started before Dec 16 19:45 keep the old back-and-forth flow, so saved and online games replay exactly
     walkers.filter(j=>j!==i).forEach(j=>s.queue.push({type:'gainCube', player:j, why:'Spacewalk'}));
@@ -1982,9 +2016,9 @@ FW.upgradeCard = function(id, s, p, opts={}){
   const needTxt = Object.entries(need).map(([k,n])=>`${n} ${k==='R'?'Research':FW.RES_INFO[k].name}`).join(', ');
   const status = p ? `<div class="have ${ok?'ok':''}">${ok?`${esc(p.name)} can build this`:`${esc(p.name)} has ${have} of ${total} · needs ${needTxt}`}</div>` : '';
   // the real card face on top (Shawna, Dec 16: show what it actually looks like), then the full text and have/need
-  return `<div class="card upgrade uface-card ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}">
-    <div class="main"><div class="ufbig">${FW.upgFace(s, id)}</div><div class="effect">${esc(text)}</div>
-    ${status}<div class="bar cost"><span>Cost</span><span class="cost">${icons.join('')}</span></div></div></div>`;
+  // just the card itself (action tile + cost banner), shown big, with a have/need line under it (Shawna, Dec 16)
+  return `<div class="card upgrade uface-card ${opts.cls||''} ${ok?'afford':''}" data-upg="${id}" title="${esc(u.name)}: ${esc(text)}">
+    <div class="ufbig">${FW.upgFace(s, id)}</div>${status}</div>`;
 };
 FW.roleCard = function(id){
   const r = FW.ROLES.find(x=>x.id===id) || FW.ALIEN;
@@ -2630,6 +2664,7 @@ function act(m){
   const res = FW.act(app.s, m);
   if(res.error){ toast(res.error, 'bad'); return false; }
   if(FW.net.on && m.player!=null && !FW.net.mySeats.includes(m.player)){ toast('That seat is played on another device.', 'bad'); return false; }
+  if(m.type==='flow') return commit(m, res);
   // Shawna (Dec 16): your turn's moves stay on your screen until you press Confirm; Undo works until then (online too)
   const D = app.draft, pr0 = FW.prompt(app.s);
   if(!D && pr0.type==='turn' && m.player===pr0.player) app.draft = {seat:m.player, base:app.s, moves:[], states:[], ready:false, baseLen:FW.net.on?FW.net.applied.length:0};
@@ -2804,7 +2839,7 @@ function setupScreen(){
   const bj = $('#join'); if(bj) bj.onclick = () => { const m = modal(`<h2>Join an online game</h2><p>Type the 5-letter game code, or just open the game link you were sent.</p><input id="jcode" maxlength="5" autocapitalize="characters" style="font-size:22px;letter-spacing:.2em;text-transform:uppercase;width:10em"><div class="choices"><button class="primary" id="jgo">Join</button></div>`, {nomin:true});
     $('#jgo',m).onclick = () => { const code = $('#jcode',m).value.trim().toUpperCase(); if(code.length!==5) return toast('Game codes have 5 letters.','bad'); closeModal(); location.hash = 'g='+code; openOnline(code, true); }; };
   $('#tut').onclick = () => { app.settings.hideHands = false; startGame({players: FW.COLORS.slice(0,3).map(c=>({name:c.crew,color:c.id})), rules:{C3:true,C4:true,C5:true,C6:true}, difficulty:'easy', seed: 7}); startTutorial(); };
-  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); app.viewer=null; render(); };
+  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); if(app.s && !(app.s.walkV>=2) && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))) app.s.walkV = 2; app.viewer=null; render(); };
 }
 function startGame(opts){
   opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0; if(opts.walkV==null) opts.walkV = 2;
@@ -2846,6 +2881,8 @@ async function openOnline(code, showSeats){
       if($('#modal') && !$('#lobby') && !$('#modal.min')){ const pr = FW.prompt(app.s); if(pr.player==null || remote(pr.player)) closeModal(); }
       app.lastModalHistory = app.s.history;
       render();
+      if(what==='moves' && app.s && !(app.s.walkV>=2) && !app.s.over && !app.flowSent && N.mySeats.length && !app.draft && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))){
+        app.flowSent = true; const m = {type:'flow', player:N.mySeats[0]}; if(!FW.act(app.s, m).error) N.send(m); }
     });
   }catch(e){ toast('Online play failed: '+e.message, 'bad'); location.hash=''; setupScreen(); }
 }
@@ -2947,7 +2984,7 @@ function gcPanel(s){
   const gcUp = (id, txt) => s.upgrades.includes(id) ? `<span class="gcupg" data-upgrade="${id}">${(FW.BOARD7||{}).up||''}<b>${esc(H.upg(id).name)}</b><small>${txt}</small></span>` : '';
   const main = ['lobby','food','robot','draw1'].filter(sp=>spaces.includes(sp)&&G.spaces[sp]);
   const tile = (sp,i) => { const g = G.spaces[sp];
-    const extra = sp==='launch' ? `<small class="note">Moves the rocket from Load to the pad. At round end it flies to the station’s Docking Bay (3), unloads, then comes back to Load.</small>` : sp==='robot' ? `<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
+    const extra = sp==='launch' ? `<small class="note">Moves the rocket from Load to the pad. At round end it flies to the station’s Docking Bay (3), unloads, then comes back to Load.</small>` : sp==='robot' ? `${s.robot.holder==null?`<span class="robotdock" title="The robot is docked here">${FW.robotIcon(34)}</span>`:''}<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
     const ut = sp==='lobby' ? gcUp('advert','Publicity counts double') : (sp==='food' && s.rules.C3) ? gcUp('supplychain','Each food token = 3 per crew') : '';
     return `<button class="gcs g7 space ${closed(sp)?'closed':''} ${ut?'gcupgd':''}" data-space="${sp}" style="left:${50+i*332}px;top:280px;width:310px"><span class="band" style="background:${ut?'#7B61C9':g.color}"></span>
       <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
@@ -3379,11 +3416,41 @@ function chooseSpace(sp){
 function spacewalkModal(i){
   const s = app.s, p = s.players[i]; const now = `${s.phase}.${s.round}`;
   const walkers = [...new Set(s.airlock.filter(a=>a.since!==now).map(a=>a.player))];
-  const m = modal(`<h2>Spacewalk</h2><p>Everyone waiting in the airlock goes out: ${walkers.map(j=>esc(s.players[j].name)).join(' and ')}. First each takes 1 Research, 1 Publicity and a cube${s.accrue.walk?` (plus a share of ${s.accrue.walk} H from the Wind Turbine)`:''}. Then you fix solar arrays, and the cube you just got can help pay.</p>
-    ${walkers.map(j=>wallet(s.players[j])).join('')}
-    <div class="cards">${s.stacks.solar.map(id=>`<div class="fixpick">${FW.eventCard(id,{cls:'sm'})}<span>Needs ${needHTML(p,H.fixCost(p,H.ev(id).fix))}</span></div>`).join('')||'<p>No solar damage right now.</p>'}</div>
-    <p>Your cube:</p>${cubePicker('cube')}${okRow('Choose a cube')}`, {cls:'wide'});
-  pickConfirm(m,'cube',c=>`Go out and take 1 ${c}`, c=>{ closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:c}}); });
+  if(!(s.walkV>=2)){   // games still on the old flow
+    const m = modal(`<h2>Spacewalk</h2><p>Everyone waiting in the airlock goes out: ${walkers.map(j=>esc(s.players[j].name)).join(' and ')}. First each takes 1 Research, 1 Publicity and a cube. Then you fix solar arrays.</p>${walkers.map(j=>wallet(s.players[j])).join('')}<p>Your cube:</p>${cubePicker('cube')}${okRow('Choose a cube')}`, {cls:'wide'});
+    pickConfirm(m,'cube',c=>`Go out and take 1 ${c}`, c=>{ closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:c}}); });
+    return;
+  }
+  // ONE window (Shawna, Dec 16): take your cube and settle every repair here; your partner answers once afterwards
+  const partner = walkers.find(j=>j!==i); const pp = partner!=null ? s.players[partner] : null;
+  const share = walkers.length ? Math.floor(s.accrue.walk/walkers.length) : 0;
+  const cards = s.stacks.solar; const st = {cube:null, mode:{}, give:{}};
+  const m = modal(`<h2>${esc(p.name)}: spacewalk</h2><p>${walkers.map(j=>esc(s.players[j].name)).join(' and ')} go out and each take 1 Research, 1 Publicity and a cube${share?` (and ${share} H from the Wind Turbine)`:''}. Pick your cube, then decide each broken solar array: fix it yourself, pay part and ask ${pp?esc(pp.name):'your partner'} for the rest, or leave it.${pp?` ${esc(pp.name)} then takes their cube and answers your asks in one go.`:''}</p>
+    <div id="sw-wallet"></div><h3>Your cube</h3>${cubePicker('swc')}
+    ${cards.length?`<h3>Solar damage</h3><div class="swcards">${cards.map(id=>`<div class="swrow" data-card="${id}">${FW.eventCard(id,{cls:'sm'})}<div class="swctl"><div class="seg">${['leave','all'].concat(pp?['ask']:[]).map(md=>`<button type="button" data-md="${md}">${md==='leave'?'Leave it':md==='all'?'Fix: I pay all':'Pay part, ask '+esc(pp.name)}</button>`).join('')}</div><div class="swneed"></div><div class="swgive"></div></div></div>`).join('')}</div>`:'<p class="fine">No solar damage right now.</p>'}
+    <p class="fine" id="sw-msg"></p><div class="choices"><button class="primary" id="pc-ok" disabled>Pick your cube</button></div>`, {cls:'wide'});
+  const res = () => { const r = Object.assign({}, p.res); if(st.cube) r[st.cube]++; r.H += share; return r; };
+  const draw = () => { const r = res(); const used = {}; let ok = !!st.cube;
+    $('#sw-wallet',m).innerHTML = wallet(Object.assign({}, p, {res:r, R:p.R+1, P:p.P+1}), `${esc(p.name)} will have`);
+    $$('.swrow',m).forEach(row=>{ const id = +row.dataset.card, cost = H.fixCost(p, H.ev(id).fix), md = st.mode[id]||'leave';
+      $$('[data-md]',row).forEach(b=>b.classList.toggle('on', b.dataset.md===md));
+      $('.swneed',row).innerHTML = `Needs ${needHTML(Object.assign({},p,{res:r}), cost)}`;
+      const g = st.give[id] = md==='all' ? Object.assign({}, cost) : md==='ask' ? (st.give[id]||{}) : {};
+      $('.swgive',row).innerHTML = md==='ask' ? `<small>You pay:</small> ${RES.filter(x=>cost[x]).map(x=>stepper(`g${id}${x}`, Math.min(g[x]||0,cost[x]), 0, cost[x], FW.cube(x,16))).join('')}` : '';
+      RES.forEach(x=>used[x]=(used[x]||0)+(g[x]||0)); });
+    wireSteppers(m); $$('.swgive input',m).forEach(inp=>inp.oninput=()=>{ const row = inp.closest('.swrow'), id = +row.dataset.card; RES.forEach(x=>{ const e = $(`[name="g${id}${x}"]`,row); if(e) st.give[id][x] = +e.value||0; }); draw(); });
+    const short = RES.filter(x=>(used[x]||0) > (r[x]||0));
+    if(short.length) ok = false;
+    $('#sw-msg',m).textContent = !st.cube ? '' : short.length ? `Not enough cubes: ${short.map(x=>`${used[x]} ${x} needed, you’ll have ${r[x]}`).join('; ')}.` : '';
+    const nAll = Object.values(st.mode).filter(x=>x==='all').length, nAsk = Object.values(st.mode).filter(x=>x==='ask').length;
+    const b = $('#pc-ok',m); b.disabled = !ok;
+    b.textContent = !st.cube ? 'Pick your cube' : `Go out: take ${st.cube}${nAll?`, fix ${nAll}`:''}${nAsk?`, ask ${pp.name} about ${nAsk}`:''}`; };
+  $$('[data-name=swc] .cp',m).forEach(b=>b.onclick=()=>{ st.cube = b.dataset.cube; $$('[data-name=swc] .cp',m).forEach(x=>x.classList.toggle('on',x===b)); draw(); });
+  $$('.swrow [data-md]',m).forEach(b=>b.onclick=()=>{ const id = +b.closest('.swrow').dataset.card; st.mode[id] = b.dataset.md; if(b.dataset.md==='ask') st.give[id] = {}; draw(); });
+  $('#pc-ok',m).onclick = () => { if(!st.cube) return;
+    const repairs = cards.filter(id=>(st.mode[id]||'leave')!=='leave').map(id=>({card:id, give:st.give[id]||{}}));
+    closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:st.cube, repairs}}); };
+  draw();
 }
 function exitModal(i){
   const s = app.s; const opts = ['lab','med','kitchen','camera','cabin2','cabin4','capsule'].filter(sp=>!s.flags.closed[sp] && H.occupants(s,sp).length < H.slotsFor(s,sp) && !(sp==='capsule' && s.rules.C2));

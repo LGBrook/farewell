@@ -361,6 +361,10 @@ FW.prompt = function(s){
 function apply(s, m){
   if(s.over) return 'The game is over.';
   // queued prompts first
+  if(m.type==='flow'){   // switch an older game to the one-window spacewalk (only between spacewalks)
+    if(s.walk || s.queue.some(q=>/^walk/.test(q.type))) return 'A spacewalk is still going on.';
+    s.walkV = 2; return null;
+  }
   if(s.queue.length && m.type!=='wish'){
     const q = s.queue[0];
     if(m.type!=='answer') return 'Answer the current question first.';
@@ -587,7 +591,22 @@ function useAirlockToken(s, m){
   if(!a.cube) s.queue.push({type:'gainCube', player:i, why:'Spacewalk'});
   if(s.walkV>=2){
     s.walk = {walkers, lead:i, solo:{}, joint:[], fixed:0, asks:[]};
-    if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
+    if(Array.isArray(a.repairs)){
+      // one window (Shawna, Dec 16): cube + every repair decided together; partner then answers the asks once
+      const partner = walkers.find(j=>j!==i); const seen = new Set();
+      for(const r of a.repairs){
+        const id = +r.card; if(!s.stacks.solar.includes(id) || seen.has(id)) return 'Choose active solar events.'; seen.add(id);
+        const cost = fixCost(p, ev(id).fix, r.omit);
+        const give = {}; RES.forEach(x=>{ const g=Math.max(0, Math.min(cost[x]||0, +((r.give||{})[x])||0)); if(g) give[x]=g; });
+        if(!hasCubes(p, give)) return 'You do not have enough cubes for those repairs.';
+        const rest = {}; RES.forEach(x=>{ const d=(cost[x]||0)-(give[x]||0); if(d>0) rest[x]=d; });
+        if(sumVals(rest)>0 && partner==null) return 'Pay the whole cost: nobody else is out with you.';
+        payCubes(p, give);
+        if(!sumVals(rest)) fixSolar(s, id, [i]); else s.walk.asks.push({card:id, give, rest});
+      }
+      walkHandOff(s, i, true);
+    }
+    else if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
     else walkHandOff(s, i, true);
   } else {   // games started before Dec 16 19:45 keep the old back-and-forth flow, so saved and online games replay exactly
     walkers.filter(j=>j!==i).forEach(j=>s.queue.push({type:'gainCube', player:j, why:'Spacewalk'}));

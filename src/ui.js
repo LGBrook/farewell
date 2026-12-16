@@ -23,6 +23,7 @@ function act(m){
   const res = FW.act(app.s, m);
   if(res.error){ toast(res.error, 'bad'); return false; }
   if(FW.net.on && m.player!=null && !FW.net.mySeats.includes(m.player)){ toast('That seat is played on another device.', 'bad'); return false; }
+  if(m.type==='flow') return commit(m, res);
   // Shawna (Dec 16): your turn's moves stay on your screen until you press Confirm; Undo works until then (online too)
   const D = app.draft, pr0 = FW.prompt(app.s);
   if(!D && pr0.type==='turn' && m.player===pr0.player) app.draft = {seat:m.player, base:app.s, moves:[], states:[], ready:false, baseLen:FW.net.on?FW.net.applied.length:0};
@@ -197,7 +198,7 @@ function setupScreen(){
   const bj = $('#join'); if(bj) bj.onclick = () => { const m = modal(`<h2>Join an online game</h2><p>Type the 5-letter game code, or just open the game link you were sent.</p><input id="jcode" maxlength="5" autocapitalize="characters" style="font-size:22px;letter-spacing:.2em;text-transform:uppercase;width:10em"><div class="choices"><button class="primary" id="jgo">Join</button></div>`, {nomin:true});
     $('#jgo',m).onclick = () => { const code = $('#jcode',m).value.trim().toUpperCase(); if(code.length!==5) return toast('Game codes have 5 letters.','bad'); closeModal(); location.hash = 'g='+code; openOnline(code, true); }; };
   $('#tut').onclick = () => { app.settings.hideHands = false; startGame({players: FW.COLORS.slice(0,3).map(c=>({name:c.crew,color:c.id})), rules:{C3:true,C4:true,C5:true,C6:true}, difficulty:'easy', seed: 7}); startTutorial(); };
-  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); app.viewer=null; render(); };
+  const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); if(app.s && !(app.s.walkV>=2) && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))) app.s.walkV = 2; app.viewer=null; render(); };
 }
 function startGame(opts){
   opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0; if(opts.walkV==null) opts.walkV = 2;
@@ -239,6 +240,8 @@ async function openOnline(code, showSeats){
       if($('#modal') && !$('#lobby') && !$('#modal.min')){ const pr = FW.prompt(app.s); if(pr.player==null || remote(pr.player)) closeModal(); }
       app.lastModalHistory = app.s.history;
       render();
+      if(what==='moves' && app.s && !(app.s.walkV>=2) && !app.s.over && !app.flowSent && N.mySeats.length && !app.draft && !app.s.walk && !app.s.queue.some(q=>/^walk/.test(q.type))){
+        app.flowSent = true; const m = {type:'flow', player:N.mySeats[0]}; if(!FW.act(app.s, m).error) N.send(m); }
     });
   }catch(e){ toast('Online play failed: '+e.message, 'bad'); location.hash=''; setupScreen(); }
 }
@@ -340,7 +343,7 @@ function gcPanel(s){
   const gcUp = (id, txt) => s.upgrades.includes(id) ? `<span class="gcupg" data-upgrade="${id}">${(FW.BOARD7||{}).up||''}<b>${esc(H.upg(id).name)}</b><small>${txt}</small></span>` : '';
   const main = ['lobby','food','robot','draw1'].filter(sp=>spaces.includes(sp)&&G.spaces[sp]);
   const tile = (sp,i) => { const g = G.spaces[sp];
-    const extra = sp==='launch' ? `<small class="note">Moves the rocket from Load to the pad. At round end it flies to the station’s Docking Bay (3), unloads, then comes back to Load.</small>` : sp==='robot' ? `<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
+    const extra = sp==='launch' ? `<small class="note">Moves the rocket from Load to the pad. At round end it flies to the station’s Docking Bay (3), unloads, then comes back to Load.</small>` : sp==='robot' ? `${s.robot.holder==null?`<span class="robotdock" title="The robot is docked here">${FW.robotIcon(34)}</span>`:''}<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
     const ut = sp==='lobby' ? gcUp('advert','Publicity counts double') : (sp==='food' && s.rules.C3) ? gcUp('supplychain','Each food token = 3 per crew') : '';
     return `<button class="gcs g7 space ${closed(sp)?'closed':''} ${ut?'gcupgd':''}" data-space="${sp}" style="left:${50+i*332}px;top:280px;width:310px"><span class="band" style="background:${ut?'#7B61C9':g.color}"></span>
       <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
@@ -772,11 +775,41 @@ function chooseSpace(sp){
 function spacewalkModal(i){
   const s = app.s, p = s.players[i]; const now = `${s.phase}.${s.round}`;
   const walkers = [...new Set(s.airlock.filter(a=>a.since!==now).map(a=>a.player))];
-  const m = modal(`<h2>Spacewalk</h2><p>Everyone waiting in the airlock goes out: ${walkers.map(j=>esc(s.players[j].name)).join(' and ')}. First each takes 1 Research, 1 Publicity and a cube${s.accrue.walk?` (plus a share of ${s.accrue.walk} H from the Wind Turbine)`:''}. Then you fix solar arrays, and the cube you just got can help pay.</p>
-    ${walkers.map(j=>wallet(s.players[j])).join('')}
-    <div class="cards">${s.stacks.solar.map(id=>`<div class="fixpick">${FW.eventCard(id,{cls:'sm'})}<span>Needs ${needHTML(p,H.fixCost(p,H.ev(id).fix))}</span></div>`).join('')||'<p>No solar damage right now.</p>'}</div>
-    <p>Your cube:</p>${cubePicker('cube')}${okRow('Choose a cube')}`, {cls:'wide'});
-  pickConfirm(m,'cube',c=>`Go out and take 1 ${c}`, c=>{ closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:c}}); });
+  if(!(s.walkV>=2)){   // games still on the old flow
+    const m = modal(`<h2>Spacewalk</h2><p>Everyone waiting in the airlock goes out: ${walkers.map(j=>esc(s.players[j].name)).join(' and ')}. First each takes 1 Research, 1 Publicity and a cube. Then you fix solar arrays.</p>${walkers.map(j=>wallet(s.players[j])).join('')}<p>Your cube:</p>${cubePicker('cube')}${okRow('Choose a cube')}`, {cls:'wide'});
+    pickConfirm(m,'cube',c=>`Go out and take 1 ${c}`, c=>{ closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:c}}); });
+    return;
+  }
+  // ONE window (Shawna, Dec 16): take your cube and settle every repair here; your partner answers once afterwards
+  const partner = walkers.find(j=>j!==i); const pp = partner!=null ? s.players[partner] : null;
+  const share = walkers.length ? Math.floor(s.accrue.walk/walkers.length) : 0;
+  const cards = s.stacks.solar; const st = {cube:null, mode:{}, give:{}};
+  const m = modal(`<h2>${esc(p.name)}: spacewalk</h2><p>${walkers.map(j=>esc(s.players[j].name)).join(' and ')} go out and each take 1 Research, 1 Publicity and a cube${share?` (and ${share} H from the Wind Turbine)`:''}. Pick your cube, then decide each broken solar array: fix it yourself, pay part and ask ${pp?esc(pp.name):'your partner'} for the rest, or leave it.${pp?` ${esc(pp.name)} then takes their cube and answers your asks in one go.`:''}</p>
+    <div id="sw-wallet"></div><h3>Your cube</h3>${cubePicker('swc')}
+    ${cards.length?`<h3>Solar damage</h3><div class="swcards">${cards.map(id=>`<div class="swrow" data-card="${id}">${FW.eventCard(id,{cls:'sm'})}<div class="swctl"><div class="seg">${['leave','all'].concat(pp?['ask']:[]).map(md=>`<button type="button" data-md="${md}">${md==='leave'?'Leave it':md==='all'?'Fix: I pay all':'Pay part, ask '+esc(pp.name)}</button>`).join('')}</div><div class="swneed"></div><div class="swgive"></div></div></div>`).join('')}</div>`:'<p class="fine">No solar damage right now.</p>'}
+    <p class="fine" id="sw-msg"></p><div class="choices"><button class="primary" id="pc-ok" disabled>Pick your cube</button></div>`, {cls:'wide'});
+  const res = () => { const r = Object.assign({}, p.res); if(st.cube) r[st.cube]++; r.H += share; return r; };
+  const draw = () => { const r = res(); const used = {}; let ok = !!st.cube;
+    $('#sw-wallet',m).innerHTML = wallet(Object.assign({}, p, {res:r, R:p.R+1, P:p.P+1}), `${esc(p.name)} will have`);
+    $$('.swrow',m).forEach(row=>{ const id = +row.dataset.card, cost = H.fixCost(p, H.ev(id).fix), md = st.mode[id]||'leave';
+      $$('[data-md]',row).forEach(b=>b.classList.toggle('on', b.dataset.md===md));
+      $('.swneed',row).innerHTML = `Needs ${needHTML(Object.assign({},p,{res:r}), cost)}`;
+      const g = st.give[id] = md==='all' ? Object.assign({}, cost) : md==='ask' ? (st.give[id]||{}) : {};
+      $('.swgive',row).innerHTML = md==='ask' ? `<small>You pay:</small> ${RES.filter(x=>cost[x]).map(x=>stepper(`g${id}${x}`, Math.min(g[x]||0,cost[x]), 0, cost[x], FW.cube(x,16))).join('')}` : '';
+      RES.forEach(x=>used[x]=(used[x]||0)+(g[x]||0)); });
+    wireSteppers(m); $$('.swgive input',m).forEach(inp=>inp.oninput=()=>{ const row = inp.closest('.swrow'), id = +row.dataset.card; RES.forEach(x=>{ const e = $(`[name="g${id}${x}"]`,row); if(e) st.give[id][x] = +e.value||0; }); draw(); });
+    const short = RES.filter(x=>(used[x]||0) > (r[x]||0));
+    if(short.length) ok = false;
+    $('#sw-msg',m).textContent = !st.cube ? '' : short.length ? `Not enough cubes: ${short.map(x=>`${used[x]} ${x} needed, you’ll have ${r[x]}`).join('; ')}.` : '';
+    const nAll = Object.values(st.mode).filter(x=>x==='all').length, nAsk = Object.values(st.mode).filter(x=>x==='ask').length;
+    const b = $('#pc-ok',m); b.disabled = !ok;
+    b.textContent = !st.cube ? 'Pick your cube' : `Go out: take ${st.cube}${nAll?`, fix ${nAll}`:''}${nAsk?`, ask ${pp.name} about ${nAsk}`:''}`; };
+  $$('[data-name=swc] .cp',m).forEach(b=>b.onclick=()=>{ st.cube = b.dataset.cube; $$('[data-name=swc] .cp',m).forEach(x=>x.classList.toggle('on',x===b)); draw(); });
+  $$('.swrow [data-md]',m).forEach(b=>b.onclick=()=>{ const id = +b.closest('.swrow').dataset.card; st.mode[id] = b.dataset.md; if(b.dataset.md==='ask') st.give[id] = {}; draw(); });
+  $('#pc-ok',m).onclick = () => { if(!st.cube) return;
+    const repairs = cards.filter(id=>(st.mode[id]||'leave')!=='leave').map(id=>({card:id, give:st.give[id]||{}}));
+    closeModal(); act({type:'place', player:i, token:'air', space:'spacewalk', params:{cube:st.cube, repairs}}); };
+  draw();
 }
 function exitModal(i){
   const s = app.s; const opts = ['lab','med','kitchen','camera','cabin2','cabin4','capsule'].filter(sp=>!s.flags.closed[sp] && H.occupants(s,sp).length < H.slotsFor(s,sp) && !(sp==='capsule' && s.rules.C2));
