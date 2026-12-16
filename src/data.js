@@ -39,7 +39,7 @@ FW.ROLES = [
  {id:'spy', name:'Spy', text:'Spacewalks score double. +2 points per astronaut token sent home.'},
  {id:'politician', name:'Politician', text:'+1 point per $100M of funding above the final goal (max 4).'},
  {id:'academic', name:'Academic', text:'Published papers score double.'},
- {id:'hoarder', name:'Hoarder', text:'+1 / +3 / +5 points for 1 / 2 / 3 full resource sets kept at the end.'},
+ {id:'hoarder', name:'Hoarder', text:'A set is one cube of each element: C, H, O, Al and Au. Score your sets at the end: 1 set = 1 point, 2 sets = 3 points, 3 or more sets = 5 points.'},
  {id:'handyman', name:'Handyman', text:'Repairs score double.'},
  {id:'visionary', name:'Visionary', text:'Upgrades score double.'}
 ];
