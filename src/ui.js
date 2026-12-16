@@ -221,7 +221,10 @@ async function openOnline(code, showSeats){
       if(app.draft && what==='moves'){ const d = app.draft;
         if(d.sendingAt!=null && N.applied.length < d.sendingAt + d.moves.length) return;   // our confirmed moves still arriving
         if(d.sendingAt==null && N.applied.length===d.baseLen){ render(); return; }
-        if(d.sendingAt==null){ app.draft = null; toast('The game moved on from another device; your unconfirmed turn was dropped.', 'bad'); }
+        if(d.sendingAt==null){ let st = N.state, ok = true; const states = [];
+          for(const mv of d.moves){ const r = FW.act(st, mv); if(r.error){ ok = false; break; } st = r.state; states.push(st); }
+          if(ok){ d.base = N.state; d.states = states; d.baseLen = N.applied.length; app.s = states[states.length-1]; render(); return; }
+          app.draft = null; toast('The game moved on from another device; your unconfirmed turn was dropped.', 'bad'); }
         else app.draft = null; }
       else if(app.draft && what!=='moves'){ render(); return; }
       app.s = N.state;
@@ -307,7 +310,9 @@ function topbar(s, pr){
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
   const isTurn = (s.step==='actions' && s.turn===i) || (FW.prompt(s).player===i);
-  const toks = r ? `${'<i class="tk a"></i>'.repeat(r.astro)}${'<i class="tk g"></i>'.repeat(r.gc)}${'<i class="tk ro"></i>'.repeat(r.robot)}${'<i class="tk air"></i>'.repeat(r.air)}` : '';
+  // the real pieces, as on the board (Shawna, Dec 16): animal meeples, Ground Control token, robot, airlock token
+  const col = colorHex(p);
+  const toks = r ? `${Array(r.astro).fill(`<span class="tkm" title="Astronaut">${FW.meeple(col,18,p.name)}</span>`).join('')}${Array(r.gc).fill(`<span class="tkm" title="Ground Control token">${FW.gcToken(col,17,p.name)}</span>`).join('')}${Array(r.robot).fill(`<span class="tkm" title="Robot">${FW.robotIcon(20)}</span>`).join('')}${Array(r.air).fill(`<span class="tkm air" title="In the airlock">${FW.meeple(col,16,p.name)}</span>`).join('')}` : '';
   const hp = Math.max(0,p.health)/p.maxHealth*100;
   const sub = s.step==='events' ? (i in s.submissions ? '<span class="pill ok">submitted</span>' : (owned&&p.hand.length?'<span class="pill">choosing…</span>':'')) : '';
   return `<div class="pcard ${isTurn?'turn':''} ${owned?'':'out'}" style="--pc:${colorHex(p)}">
@@ -492,6 +497,7 @@ function renderDock(s, pr, who){
     d.innerHTML = `<div class="dock-head"><b>Round summary</b><small>Watch the end-of-round steps on the board, then press Continue.${pr.player!=null?` ${esc(s.players[pr.player].name)} has a decision next.`:''}</small></div>`;
     return;
   }
+  if(remote(who) && pr.type==='supplyPick' && FW.net.on && pr.order.some(j=>FW.net.mySeats.includes(j))){ unloadAhead(s, pr); return; }
   if(remote(who)){
     const p = s.players[who]; const seat = (FW.net.game.seats||{})[who];
     const waitingOn = pr.type==='submit' ? pr.players.map(j=>esc(s.players[j].name)).join(', ') : esc(p.name);
@@ -551,6 +557,22 @@ function confirmBox(title, body, yes){
 
 // ---------- prompts (queue) ----------
 function stepperRow(prefix, max, label, p){ return RES.filter(r=>max(r)>0).map(r=>stepper(prefix+r, 0, 0, max(r), FW.cube(r,18))).join(''); }
+// Online: while someone else picks from the rocket, you choose your picks now; they are taken the moment your turn comes
+// (any that ran out are skipped and you're asked). Uses the wish list, so it works the same at the table.
+function unloadAhead(s, pr){
+  const d = $('#dock'); const i = pr.order.find(j=>FW.net.mySeats.includes(j)); const p = s.players[i];
+  app.ahead = app.ahead && app.ahead.i===i ? app.ahead : {i, picks:(s.wishes[i]||[]).slice(0,6)};
+  const A = app.ahead, saved = JSON.stringify(s.wishes[i]||[])===JSON.stringify(A.picks) && A.picks.length;
+  const cnt = r => (s.rocket.cargo[r]||0);
+  d.innerHTML = `<div class="dock-head"><b>Rocket unloading: ${esc(s.players[pr.player].name)} is picking</b><small>Choose your ${UNLOAD} cubes now. They’re taken automatically as soon as it’s your pick; if one has run out by then, you’ll be asked.</small></div>
+    <div class="ahead"><div class="cubepick">${RES.map(r=>`<button type="button" class="cp" data-cube="${r}" ${cnt(r)?'':'disabled'}>${FW.cube(r,26)}<small>${cnt(r)} on board</small></button>`).join('')}</div>
+    <div class="wishlist">${A.picks.length?A.picks.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${k+1}. ${FW.cube(c,18)} ✕</button>`).join(''):'<span class="fine">Tap cubes in the order you want them.</span>'}</div>
+    <span class="dock-btns"><button class="primary" id="ah-ok" ${A.picks.length&&!saved?'':'disabled'}>${saved?'Saved ✓':'Save my picks'}</button></span></div>`;
+  $$('#dock .cp').forEach(b=>b.onclick=()=>{ if(A.picks.length<6){ A.picks.push(b.dataset.cube); renderDock(s, pr, pr.player); padForDock(); } });
+  $$('#dock [data-k]').forEach(b=>b.onclick=()=>{ A.picks.splice(+b.dataset.k,1); renderDock(s, pr, pr.player); padForDock(); });
+  $('#ah-ok').onclick = () => { act({type:'wish', player:i, list:A.picks.slice()}); toast('Saved. Your cubes are taken as soon as it’s your pick.'); };
+}
+const UNLOAD = 3;
 function wishModal(i){
   const s = app.s, p = s.players[i]; const list = (s.wishes[i]||[]).slice();
   const m = modal(`<h2>${esc(p.name)}: unloading wish list</h2><p>Tap cubes in the order you want them. When the rocket is unloaded, your picks are taken from this list automatically (a cube that has run out is skipped). When the list runs out, you are asked.</p>
@@ -571,8 +593,16 @@ function promptModal(s, q){
   else if(q.type==='loseCube'){ const m = modal(`<h2>${esc(p.name)}: lose a cube</h2><p>${esc(q.why)}</p>${W}${cubePicker('c',{disabled:r=>!p.res[r], count:r=>`you have ${p.res[r]}`})}${okRow()}`, {closable:false}); pickConfirm(m,'cube',c=>`Lose 1 ${c}`, c=>send({cube:c})); }
   else if(q.type==='supplyPick'){
     const order = q.order.map(j=>esc(s.players[j].name)).join(' → ');
-    const m = modal(`<h2>${esc(p.name)}: take a cube from the rocket</h2><p>${q.left} pick(s) left this turn, 3 per turn, going round until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes remain.</p>${W}${cubePicker('c',{disabled:r=>!s.rocket.cargo[r], count:r=>`${s.rocket.cargo[r]||0} on board`})}${okRow('Confirm', '<button class="ghost" id="b-wish">Set a wish list (skip the questions)</button>')}`, {closable:false});
-    pickConfirm(m,'cube',c=>`Take 1 ${c}`, c=>send({cube:c})); $('#b-wish',m).onclick = () => wishModal(q.player); }
+    const max = Math.min(q.left, H.rocketLoad(s)); const picks = [];
+    const m = modal(`<h2>${esc(p.name)}: take ${max} cube${max>1?'s':''} from the rocket</h2><p>Tap ${max>1?`up to ${max} cubes (tap the same color twice for two)`:'a cube'}, then Confirm once. Picks go round 3 at a time until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes on board.</p>${W}${cubePicker('c',{count:r=>`${s.rocket.cargo[r]||0} on board`})}<div class="wishlist" id="pk"></div>${okRow('Confirm', '<button class="ghost" id="b-wish">Wish list for later picks</button>')}`, {closable:false});
+    const left = r => (s.rocket.cargo[r]||0) - picks.filter(x=>x===r).length;
+    const draw = () => { $('#pk',m).innerHTML = picks.length ? picks.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${FW.cube(c,20)} ${c} ✕</button>`).join('') : '<span class="fine">Nothing picked yet.</span>';
+      $$('#pk [data-k]',m).forEach(b=>b.onclick=()=>{ picks.splice(+b.dataset.k,1); draw(); });
+      $$('.cp',m).forEach(b=>{ b.disabled = left(b.dataset.cube)<=0 || picks.length>=max; const sm = b.querySelector('small'); if(sm) sm.textContent = `${left(b.dataset.cube)} on board`; });
+      const ok = $('#pc-ok',m); ok.disabled = picks.length!==max; ok.textContent = picks.length===max ? `Take ${picks.join(', ')}` : `Pick ${max-picks.length} more`; };
+    $$('.cp',m).forEach(b=>b.onclick=()=>{ if(picks.length<max && left(b.dataset.cube)>0){ picks.push(b.dataset.cube); draw(); } });
+    $('#pc-ok',m).onclick = () => { if(picks.length===max) send({cubes:picks.slice()}); };
+    draw(); $('#b-wish',m).onclick = () => wishModal(q.player); }
   else if(q.type==='keepOne'){ const m = modal(`<h2>${esc(p.name)}: keep one card</h2><p>The others are discarded.</p><div class="cards">${q.cards.map(id=>FW.eventCard(id,{cls:'pickable sm'})).join('')}</div>${okRow()}`, {closable:false, cls:'wide'}); pickConfirm(m,'card',id=>`Keep ${H.ev(+id).title}`, id=>send({card:+id})); }
   else if(q.type==='discard' || q.type==='phaseDiscard'){
     const need = q.type==='discard' ? Math.min(q.count,p.hand.length) : p.hand.length-3; const sel = new Set();
@@ -685,13 +715,21 @@ function chooseSpace(sp){
     wireSteppers(m); $('#ok',m).onclick=()=>go({fixes:$$('input[type=checkbox]:checked',m).map(c=>+c.value), convert:num(m,'conv')}); return;
   }
   if(sp==='reactor'){
+    // any number of trades, each for any element (Shawna, Dec 16: trade for several different cubes in one visit)
     const rate = (s.upgrades.includes('reactor')||p.character==='chemist')?2:3;
-    const m = modal(`<h2>Nuclear Reactor</h2><p>Trade any ${rate} cubes for 1 cube of your choice. Set the cubes to give, then choose what to get.</p>${W}
-      <div class="row">${RES.map(r=>stepper('g'+r,0,0,p.res[r],FW.cube(r,20))).join('')}</div><p>Get:</p>${cubePicker('get')}<p class="fine" id="rmsg">Give a multiple of ${rate} cubes; you get one cube per ${rate}.</p>${okRow()}`, {cls:'wide'});
+    const m = modal(`<h2>Nuclear Reactor</h2><p>Every ${rate} cubes you give become 1 cube of your choice. Trade as many times as you like: set what you give, then what you get.</p>${W}
+      <h3>Give</h3><div class="row">${RES.map(r=>stepper('g'+r,0,0,p.res[r],FW.cube(r,20))).join('')}</div>
+      <h3>Get</h3><div class="row">${RES.map(r=>stepper('t'+r,0,0,20,FW.cube(r,20))).join('')}</div>
+      <p class="fine" id="rmsg"></p><div class="choices"><button class="primary" id="pc-ok" disabled>Trade</button></div>`, {cls:'wide'});
     wireSteppers(m);
-    pickConfirm(m,'cube',c=>`Trade for ${c}`, c=>{ const give={}; RES.forEach(r=>give[r]=num(m,'g'+r)); const tot=H.sumVals(give); if(!tot || tot%rate) return toast(`Give a multiple of ${rate} cubes.`,'bad');
-      const pool=[]; RES.forEach(r=>{ for(let k=0;k<give[r];k++) pool.push(r); }); const trades=[]; while(pool.length){ const g={}; pool.splice(0,rate).forEach(r=>g[r]=(g[r]||0)+1); trades.push({give:g, get:c}); }
-      go({trades}); });
+    const upd = () => { const gv = RES.reduce((a,r)=>a+num(m,'g'+r),0), gt = RES.reduce((a,r)=>a+num(m,'t'+r),0);
+      const ok = gt>0 && gv===gt*rate; $('#pc-ok',m).disabled = !ok;
+      $('#pc-ok',m).textContent = ok ? `Trade ${gv} cubes for ${gt}` : 'Trade';
+      $('#rmsg',m).textContent = ok ? '' : gt ? `To get ${gt} cube${gt>1?'s':''}, give exactly ${gt*rate} (you set ${gv}).` : `Give a multiple of ${rate} cubes, then choose what you get.`; };
+    $$('input',m).forEach(x=>x.addEventListener('input',upd)); m.addEventListener('click',()=>setTimeout(upd,0)); upd();
+    $('#pc-ok',m).onclick = () => { const pool=[], gets=[]; RES.forEach(r=>{ for(let k=0;k<num(m,'g'+r);k++) pool.push(r); for(let k=0;k<num(m,'t'+r);k++) gets.push(r); });
+      if(!gets.length || pool.length!==gets.length*rate) return;
+      const trades = gets.map(c=>{ const g={}; pool.splice(0,rate).forEach(r=>g[r]=(g[r]||0)+1); return {give:g, get:c}; }); go({trades}); };
     return;
   }
   if(sp==='control'){
@@ -1075,7 +1113,7 @@ function peekHTML(el){
   }
   const s = app.s; if(!s) return '';
   const ug = el.closest('[data-upgrade]');
-  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. This is the card; when someone builds it, it goes where its coloured ribbon says.'}</p></div>${FW.upgradeCard(id,s,meP(s,actor()),{})}`; }
+  if(ug){ const id = ug.dataset.upgrade; const built = s.upgrades.includes(id); return `<div class="peekbox"><h3>${esc(H.upg(id).name)}</h3><p class="${built?'good':'fine'}">${built?'Built: its card sits on this room and the effect is active.':'Not built yet. This is the card: when someone builds it, it covers its room (or joins its lane) on the board.'}</p></div>${FW.upgradeCard(id,s,meP(s,actor()),{})}`; }
   const spEl = el.closest('.tile, .hatch, .gcs'); if(!spEl) return '';
   const inner = el.closest('.lspot'); const sp = (inner && inner.dataset.space) || spEl.dataset.space || (spEl.classList.contains('tile') ? 'walk' : '');
   if(!sp) return '';
@@ -1089,7 +1127,7 @@ function peekHTML(el){
   const closed = s.flags.closed && s.flags.closed[sp] ? '<p class="warn">Closed this round.</p>' : '';
   const b7 = ((FW.BOARD7||{}).spaces||{})[sp];
   // station rooms: colour + label = what the room gives (BoardISS8 groups), not the old who-it-helps colours
-  const g8 = FW.BOARD8 && FW.BOARD8.spaces[sp]; const GL = {vitals:'Vitals', resources:'Resources', points:'Points', cards:'Cards & building'};
+  const g8 = FW.BOARD8 && FW.BOARD8.spaces[sp]; const GL = {vitals:'Vitals', resources:'Resources', points:'Points', cards:'Cards'};
   const pc = g8 ? g8.color : b7 && b7.color, pt = g8 ? 'Gives: '+(GL[g8.group]||g8.group) : b7 && b7.purpose;
   const purpose = pt ? `<div class="purpose" style="color:${pc}"><i style="background:${pc}"></i>${esc(pt)}</div>` : '';
   const ups = g8 ? (FW.UPG_AT[sp]||[]).filter(u=>s.upgrades.includes(u)) : [];

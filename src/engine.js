@@ -412,9 +412,9 @@ function autoPicks(s){
     const q = s.queue[0], w = s.wishes[q.player];
     const c = w && w.find(x=>s.rocket.cargo[x]>0);
     if(!c) return;
-    w.splice(w.indexOf(c),1);
+    w.splice(w.indexOf(c),1); const who = q.player;
     const e = answer(s, q, {cube:c}); if(e) return;
-    log(s, `${pname(s,q.player)} takes 1 ${c} from the rocket (wish list).`);
+    log(s, `${pname(s,who)} takes 1 ${c} from the rocket (picked ahead).`);
     s.queue.shift();
   }
 }
@@ -669,10 +669,14 @@ function answer(s, q, m){
       log(s, `${p.name} locks one of ${t.name}'s tokens in the Brig. It will be sent home at the end of the phase.`, 'bad');
       return null; }
     case 'supplyPick': {
-      if(!RES.includes(m.cube) || !s.rocket.cargo[m.cube]) return 'Choose a cube on the rocket.';
+      // several picks in one go (Shawna, Dec 16: tap three cubes, one Confirm)
+      const list = Array.isArray(m.cubes) ? m.cubes : [m.cube];
+      if(!list.length || list.length>q.left) return `Take 1 to ${q.left} cubes.`;
+      const need = {}; list.forEach(c=>need[c]=(need[c]||0)+1);
+      if(list.some(c=>!RES.includes(c)) || Object.entries(need).some(([c,n])=>(s.rocket.cargo[c]||0)<n)) return 'Choose cubes that are on the rocket.';
       if(m.auto){ const w = s.wishes[q.player]; if(w && w[0]===m.cube) w.shift(); }
-      s.rocket.cargo[m.cube]--; p.res[m.cube]++;
-      q.left--;
+      list.forEach(c=>{ s.rocket.cargo[c]--; p.res[c]++; q.left--; });
+      if(list.length>1) log(s, `${p.name} takes ${list.join(', ')} from the rocket.`);
       if(rocketLoad(s)>0){
         if(q.left<=0){ q.idx = (q.idx+1)%q.order.length; q.left=UNLOAD_PICK; q.player = q.order[q.idx]; }
         s.queue.splice(1,0,Object.assign({},q)); // re-queue the next pick

@@ -828,3 +828,38 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .card.upgrade.uface-card .ufbig>.uface{transform:scale(1.6854);transform-origin:0 0;border-radius:8px}
 .card.upgrade.uface-card .effect{color:#E6E0FA;padding:10px 14px 4px;font-size:15px;line-height:1.3;flex:1}
 .card.upgrade.uface-card .have{margin:0 14px}
+
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:4px 0}
+.ahead .cubepick{margin:0}
+
+/* upgrade card v3 (Shawna, Dec 16): picture of the action tile + cost banner, always exactly card size */
+.uface{position:relative!important;left:auto!important;top:auto!important;width:178px!important;height:127px!important;box-sizing:border-box;overflow:hidden;border-radius:8px;flex:none;transform:none!important;font-family:var(--body,Inter,sans-serif)}
+.uface.room{background:#231A4D;border:2px solid #9B86E0}
+.uface .ufscn{position:absolute;inset:0;opacity:.9}
+.uface .ufscn svg{width:178px;height:127px;display:block}
+.uface .ufband{position:absolute;left:0;right:0;top:0;height:4px;background:var(--rc)}
+.uface .ufbody{position:absolute;left:7px;right:7px;top:8px;bottom:24px;display:flex;flex-direction:column;gap:3px}
+.uface .ufhead{display:flex;align-items:center;gap:5px;min-width:0}
+.uface .ufhead b{color:#fff;font-size:11.5px;line-height:1.1;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.6);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.uface .ufic{flex:none;width:20px;height:20px;border-radius:6px;background:var(--rc);display:flex;align-items:center;justify-content:center}
+.uface .ufic svg{width:13px;height:13px}
+.uface .formula{align-self:flex-start;background:rgba(10,20,38,.82);border-radius:6px;padding:2px 5px;max-width:164px;overflow:hidden}
+.uface .formula>span{transform:scale(.9);transform-origin:0 50%}
+.uface .upadd{align-self:flex-start;background:rgba(15,77,46,.7);border:1px solid rgba(155,240,176,.55);border-radius:6px;padding:0 5px;line-height:1.2}
+.uface .ufacc{align-self:flex-start;display:flex;align-items:center;gap:3px;font-size:9.5px;font-weight:700;color:#FFE7A3;background:rgba(255,214,107,.16);border:1px solid rgba(255,214,107,.6);border-radius:999px;padding:0 6px}
+.uface .ufspots{margin-top:auto;display:flex;gap:4px}
+.uface .ufspots i{width:16px;height:16px;border-radius:50%;border:2px solid #9B86E0;background:rgba(255,255,255,.55)}
+.uface .ufban{position:absolute;left:0;right:0;bottom:0;height:22px;display:flex;align-items:center;gap:5px;padding:0 6px;background:#7B61C9;color:#fff}
+.uface .ufban>span{font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.uface .ufban .cost{display:flex;gap:1px;flex-wrap:nowrap;overflow:hidden}
+.uface.lane{background:linear-gradient(135deg,#3B2A78,#231A4D);border:2px solid #9B86E0}
+.uface.lane .lstrip{position:absolute;top:9px;bottom:27px;width:36px;display:flex;flex-direction:column}
+.uface.lane .lb.grn{flex:1;border-radius:6px;background:#CDEFD9;color:#0F4D2E;font-size:11px;font-weight:800;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center}
+.uface.lane .ltxt{position:absolute;top:9px!important;bottom:26px;width:120px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.uface.lane .ltxt .ust{font-size:8px;font-weight:800;letter-spacing:.12em;color:#C9BCF5}
+.uface.lane .ltxt b{font-size:12px;color:#fff;line-height:1.1}
+.uface.lane .ltxt small{font-size:8.5px;line-height:1.2;color:#DCD3F7;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.uface .udest{display:none}
+.card.upgrade.uface-card .ufbig{width:178px!important;height:127px!important;transform:scale(1.6854);transform-origin:0 0;margin-bottom:87px;overflow:visible}
+.card.upgrade.uface-card .ufbig>.uface{transform:none!important}
+.toks{align-items:flex-end}.tkm{display:inline-flex;align-items:flex-end}.tkm svg{display:block}.tkm.air{opacity:.75;outline:2px dashed var(--pc);outline-offset:1px;border-radius:4px}
