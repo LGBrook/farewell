@@ -596,32 +596,38 @@ function promptModal(s, q){
   }
   else if(q.type==='walkRepair'){
     const Wk = s.walk || {walkers:[q.player]}; const partner = Wk.walkers.find(j=>j!==q.player); const pp = partner!=null ? s.players[partner] : null;
-    const cards = s.stacks.solar;
-    const m = modal(`<h2>${esc(p.name)}: spacewalk repairs</h2><p>Choose a broken solar card, then how much you will contribute to fixing it.${pp?` ${esc(pp.name)} is then asked to pay the rest; if they refuse, it is not fixed and you get your cubes back.`:''} Paying it all yourself scores the full repair; a shared fix scores each of you half (rounded up).</p>
+    const asks = (Wk.asks||[]); const cards = s.stacks.solar.filter(id=>!asks.some(a=>a.card===id));
+    const asked = asks.length ? `<p class="fine">Waiting for ${pp?esc(pp.name):'your partner'}: ${asks.map(a=>esc(H.ev(a.card).title)).join(', ')}.</p>` : '';
+    const m = modal(`<h2>${esc(p.name)}: spacewalk repairs</h2><p>Choose a broken solar card, then how much you will pay toward fixing it. Do all your repairs now; when you press ${cards.length?'Done':'Done'}, ${pp?`${esc(pp.name)} takes their cube and decides, in one go, whether to pay the rest of each card you asked about. If they refuse one, it stays broken and you get those cubes back.`:'the spacewalk ends.'} Paying it all yourself scores the full repair; a shared fix scores each of you half (rounded up).</p>${asked}
       ${W}${pp?wallet(pp):''}
       <div class="cards">${cards.map(id=>`<div class="fixpick pickwrap" data-card="${id}">${FW.eventCard(id,{cls:'sm pickable'})}<span>Needs ${needHTML(p,H.fixCost(p,H.ev(id).fix))}</span></div>`).join('')}</div>
       <div id="contrib"></div>
-      <div class="choices"><button class="ghost" id="w-done">${cards.length?'Stop repairing':'Done'}</button><button class="primary" id="pc-ok" disabled>Choose a card</button></div>`, {closable:false, cls:'wide'});
+      <div class="choices"><button class="ghost" id="w-done">${pp&&asks.length?`Done, pass to ${esc(pp.name)}`:'Done repairing'}</button><button class="primary" id="pc-ok" disabled>Choose a card</button></div>`, {closable:false, cls:'wide'});
     let card = null;
     const draw = () => { const cost = H.fixCost(p, H.ev(card).fix);
       $('#contrib',m).innerHTML = `<h3>How much will you contribute to fixing ${esc(H.ev(card).title)}?</h3><div class="row">${RES.filter(r=>cost[r]).map(r=>stepper('g'+r, Math.min(cost[r],p.res[r]), 0, Math.min(cost[r],p.res[r]), `${FW.cube(r,18)} of ${cost[r]}`)).join('')}</div><p class="fine" id="restmsg"></p>`;
       wireSteppers(m);
       const upd = () => { const rest = RES.filter(r=>(cost[r]||0) - num(m,'g'+r) > 0).map(r=>`${(cost[r]||0)-num(m,'g'+r)} ${r}`).join(', ');
-        $('#restmsg',m).textContent = rest ? (pp ? `${pp.name} will be asked for the rest: ${rest}.` : `You must pay it all: ${rest} still missing.`) : 'You pay it all and score the whole repair.';
-        $('#pc-ok',m).disabled = !!rest && !pp; $('#pc-ok',m).textContent = rest ? `Pay my part, ask ${pp?esc(pp.name):'partner'}` : 'Pay and fix'; };
+        $('#restmsg',m).textContent = rest ? (pp ? `${pp.name} will be asked for the rest (${rest}) when you are done.` : `You must pay it all: ${rest} still missing.`) : 'You pay it all and score the whole repair.';
+        $('#pc-ok',m).disabled = !!rest && !pp; $('#pc-ok',m).textContent = rest ? `Pay my part, ask ${pp?pp.name:'partner'} later` : 'Pay and fix'; };
       $$('input',$('#contrib',m)).forEach(i=>i.oninput=upd); upd(); };
     $$('[data-card]',m).forEach(el=>el.onclick=()=>{ card = +el.dataset.card; $$('[data-card] .card',m).forEach(c=>c.classList.toggle('sel', c.closest('[data-card]')===el)); draw(); });
     $('#w-done',m).onclick = () => send({done:true});
     $('#pc-ok',m).onclick = () => { if(card==null) return; const give={}; RES.forEach(r=>{ const v=num(m,'g'+r); if(v) give[r]=v; }); send({card, give}); };
   }
   else if(q.type==='walkContribute'){
-    const a = s.players[q.from], e = H.ev(q.card);
-    const paid = RES.filter(r=>q.give[r]).map(r=>`${q.give[r]} ${r}`).join(', ');
-    const m = modal(`<h2>${esc(p.name)}: chip in to fix ${esc(e.title)}?</h2><p>${esc(a.name)} pays ${paid||'nothing'}. The rest is up to you: if you pay, you both score half the repair (rounded up); if you refuse, it stays broken and ${esc(a.name)} keeps their cubes.</p>
-      ${W}<div class="row">${FW.eventCard(q.card,{cls:'sm'})}<div><h3>You would pay</h3>${needHTML(p,q.rest)}</div></div>
-      <div class="choices"><button class="ghost" id="c-no">Refuse</button><button class="primary" id="c-yes" ${H.hasCubes(p,q.rest)?'':'disabled'}>Pay the rest</button></div>`, {closable:false, cls:'wide'});
-    $('#c-no',m).onclick = () => send({accept:false});
-    $('#c-yes',m).onclick = () => send({accept:true});
+    const a = s.players[q.from];
+    const m = modal(`<h2>${esc(p.name)}: chip in on the spacewalk repairs?</h2><p>${esc(a.name)} asks you to help fix ${q.asks.length===1?'this card':'these cards'}. Tick the ones you will pay the rest of: each one you pay is fixed and you both score half the repair (rounded up). Any you leave stay broken and ${esc(a.name)} gets those cubes back.</p>
+      ${W}<div class="asks">${q.asks.map(x=>`<label class="askrow"><input type="checkbox" data-ask="${x.card}" ${H.hasCubes(p,x.rest)?'checked':'disabled'}>${FW.eventCard(x.card,{cls:'sm'})}<span><small>${esc(a.name)} paid</small> ${Object.values(x.give).some(v=>v)?FW.costHTML(x.give,16):'<small>nothing</small>'}<br><small>You pay</small> ${needHTML(p,x.rest)}</span></label>`).join('')}</div>
+      <p class="fine" id="askmsg"></p>
+      <div class="choices"><button class="ghost" id="c-no">Pay none</button><button class="primary" id="c-yes">Confirm</button></div>`, {closable:false, cls:'wide'});
+    const sel = () => $$('[data-ask]',m).filter(c=>c.checked).map(c=>+c.dataset.ask);
+    const upd = () => { const ids = sel(); const need = {}; q.asks.filter(x=>ids.includes(x.card)).forEach(x=>RES.forEach(r=>need[r]=(need[r]||0)+(x.rest[r]||0)));
+      const ok = H.hasCubes(p, need); $('#c-yes',m).disabled = !ok; $('#c-yes',m).textContent = ids.length ? `Pay for ${ids.length} and fix` : 'Confirm: pay none';
+      $('#askmsg',m).textContent = ok ? '' : 'You don’t have enough cubes for all of those together.'; };
+    $$('[data-ask]',m).forEach(c=>c.onchange=upd); upd();
+    $('#c-no',m).onclick = () => send({cards:[]});
+    $('#c-yes',m).onclick = () => send({cards:sel()});
   }
 }
 

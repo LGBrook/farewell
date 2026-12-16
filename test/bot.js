@@ -20,12 +20,12 @@ function botMove(s){
     case 'tradeOffer': { if(r()<0.5) return {type:'answer', player:pr.player, accept:false};
       if(!H.canGive(p, Object.assign({}, pr.take, {cards:[]}))) return {type:'answer', player:pr.player, accept:false};
       return {type:'answer', player:pr.player, accept:true, cards:p.hand.slice(0, pr.take.cards||0)}; }
-    case 'walkRepair': { const id = s.stacks.solar.find(id=>H.hasCubes(p,H.ev(id).fix));
+    case 'walkRepair': { const open = s.stacks.solar.filter(id=>!((s.walk&&s.walk.asks)||[]).some(a=>a.card===id)); const id = open.find(id=>H.hasCubes(p,H.ev(id).fix));
       if(id && r()<0.8) return {type:'answer', player:pr.player, card:id, give:H.ev(id).fix};
       const W=s.walk, partner = W && W.walkers.find(j=>j!==pr.player);
-      if(partner!=null && s.stacks.solar.length && r()<0.5){ const id2=s.stacks.solar[0]; const f=H.ev(id2).fix, g={}; RES.forEach(x=>{ const k=Math.min(p.res[x], Math.ceil((f[x]||0)/2)); if(k) g[x]=k; }); return {type:'answer', player:pr.player, card:id2, give:g}; }
+      if(partner!=null && open.length && r()<0.5){ const id2=open[0]; const f=H.ev(id2).fix, g={}; RES.forEach(x=>{ const k=Math.min(p.res[x], Math.ceil((f[x]||0)/2)); if(k) g[x]=k; }); return {type:'answer', player:pr.player, card:id2, give:g}; }
       return {type:'answer', player:pr.player, done:true}; }
-    case 'walkContribute': return {type:'answer', player:pr.player, accept: H.hasCubes(p, pr.rest) && r()<0.7};
+    case 'walkContribute': { const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(r()<0.7 && Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {type:'answer', player:pr.player, cards:ok}; }
     case 'supplyPick': return {type:'answer', player:pr.player, cube: pick(RES.filter(x=>s.rocket.cargo[x]>0))};
   }
   throw new Error('no bot answer for '+pr.type);

@@ -297,15 +297,21 @@ FW.upgFace = function(s, id, side='left'){
   if(room){ const B8 = FW.BOARD8, g = B8.spaces[room], b = ((FW.BOARD7||{}).spaces||{})[room]||{};
     const fake = Object.assign({}, s, {board:{}, airlock:[], upgrades:(s.upgrades||[]).concat(id)});
     const acc = ACC_UPG[id] ? `<div class="accr"><span class="cyc" aria-hidden="true">↻</span><span>+1</span>${cube(ACC_UPG[id],14)}<span>each round</span></div>` : '';
-    return `<div class="tile t7 t8 upgd uface room" data-upgrade="${id}"><div class="scn" style="left:0">${g.sceneUp||''}</div><div class="band" style="background:#7B61C9"></div>
+    return `<div class="tile t7 t8 upgd uface room" data-upgrade="${id}"><div class="scn" style="left:0">${g.sceneUp||''}</div><div class="udest" style="background:${g.color}">${b.icon||''}<span>Goes on ${esc(b.name||room)}</span></div>
       <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:#7B61C9">${b.icon||''}</span><span class="tname">${esc(U.name)}</span></div>
       <div class="formula">${upFormula([id], b.formula)}</div>${upAdds([id])}${acc}</div></div>
       <div class="spots8" style="left:8px"><div class="slots">${slotHTML(fake, room, '#9B86E0')}</div></div>${costRow}</div>`; }
   const text = (s.rules && s.rules.C3 && U.textC3) ? U.textC3 : U.text;
   const bonus = UPG_BONUS[id] || {advert:'×2 ★', patch:'1 hole', supplychain:(s.rules&&s.rules.C3)?'Food ×3':'+1 color'}[id] || '';
-  const where = LANE_UPG.o2.includes(id)?'O₂ lane':LANE_UPG.h2o.includes(id)?'H₂O lane':LANE_UPG.walk.includes(id)?'Power lane':'Ground Control';
-  return `<div class="lcard up uface lane" data-upgrade="${id}"><div class="lstrip" style="${side}:5px"><div class="lb grn">${esc(bonus)}</div><div class="lb vio">${(FW.BOARD7||{}).up18||''}</div></div>
-    <div class="ltxt" style="${side==='left'?'right':'left'}:10px"><span class="ust">${id==='patch'?'UPGRADE · KEEP IN HAND':'UPGRADE · STAYS · '+esc(where)}</span><b>${esc(U.name)}</b><small>${esc(text)}</small></div>${costRow}</div>`;
+  // where the card goes, in that place's colour (Shawna, Dec 16: the card must match where it goes)
+  const B8 = FW.BOARD8, GC = (FW.GC7||{}).spaces||{}, B7 = (FW.BOARD7||{}).spaces||{};
+  const laneKey = ['o2','h2o','walk'].find(k=>LANE_UPG[k].includes(id));
+  const gcKey = id==='advert' ? 'lobby' : id==='supplychain' ? ((s.rules&&s.rules.C3) ? 'food' : 'load') : null;
+  const dest = laneKey ? {c:B8.lanes[laneKey].color, ic:(B7[laneKey]||{}).icon||'', t:`Goes in the ${({o2:'O₂',h2o:'H₂O',walk:'Power'})[laneKey]} lane`}
+    : gcKey ? {c:(GC[gcKey]||{}).color||'#6B97F7', ic:(GC[gcKey]||{}).icon||'', t:`Goes on ${(GC[gcKey]||{}).name||gcKey}`}
+    : {c:'#7B61C9', ic:'', t:'Keep it in your hand'};
+  return `<div class="lcard up uface lane" data-upgrade="${id}"><div class="udest" style="background:${dest.c}">${dest.ic}<span>${esc(dest.t)}</span></div><div class="lstrip" style="${side}:5px"><div class="lb grn">${esc(bonus)}</div><div class="lb vio">${(FW.BOARD7||{}).up18||''}</div></div>
+    <div class="ltxt" style="${side==='left'?'right':'left'}:10px"><span class="ust">${id==='patch'?'UPGRADE · KEEP IN HAND':'UPGRADE · STAYS'}</span><b>${esc(U.name)}</b><small>${esc(text)}</small></div>${costRow}</div>`;
 };
 function tile8(s, key, r){
   const b = ((FW.BOARD7||{}).spaces||{})[key] || {}, g = FW.BOARD8.spaces[key]; const c = g.color;
@@ -328,7 +334,7 @@ function tile8(s, key, r){
   const st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` + (D ? `;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${pad+8}px` : '');
   const edge = D ? `<svg class="dockedge" width="${r.w}" height="${r.h}" style="position:absolute;left:${r.x}px;top:${r.y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
-    <div class="scn" style="left:${pad}px">${upgd&&g.sceneUp?g.sceneUp:g.scene}</div><div class="band" style="background:${upgd?'#7B61C9':c}"></div>
+    <div class="scn" style="left:${pad}px">${upgd&&g.sceneUp?g.sceneUp:g.scene}</div><div class="band" style="background:${c}"></div>
     <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${upgd?'#7B61C9':c}">${b.icon||''}</span><span class="tname" ${upgd?`title="${ups.map(u=>esc(H().upg(u).name+': '+H().upg(u).text)).join(' / ')}"`:''}>${upgd?(ups.length>1?esc(b.name||key)+` <small class="upn">×${ups.length}</small>`:esc(H().upg(ups[0]).name)):esc(b.name||key)}</span></div>
     <div class="formula">${upFormula(ups, b.formula)}</div>${upTag}${merged?'':accr}${extra}</div></div>
     <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>

@@ -809,3 +809,16 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .uface.lane .ltxt{bottom:30px}
 .tile.t8 .tname .upn{background:#9B86E0;color:#fff;border-radius:5px;padding:0 4px;font-size:10px}
 #peek .accnow{background:rgba(255,214,107,.14);border:1px solid rgba(255,214,107,.6);border-radius:8px;padding:4px 8px;color:#FFE7A3}
+.asks{display:flex;flex-wrap:wrap;gap:10px}
+.askrow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid var(--line,#2B3F63);border-radius:10px;padding:6px 10px;cursor:pointer}
+.askrow input{width:20px;height:20px}
+
+/* destination ribbon on every upgrade card (where it goes, in that place's colour) */
+.uface .udest{position:absolute;left:0;right:0;top:0;height:17px;display:flex;align-items:center;gap:4px;padding:0 6px;border-radius:6px 6px 0 0;z-index:2;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap;overflow:hidden}
+.uface .udest svg{width:12px;height:12px;flex:none}
+.uface .udest span{overflow:hidden;text-overflow:ellipsis}
+.tile.t8.uface .tin{padding-top:20px}
+.tile.t8.uface .tcol{gap:3px}
+.lcard.uface .lstrip{top:21px}
+.lcard.uface .ltxt{top:22px!important}
+.uface .tname{color:#fff!important;opacity:1}.tile.t8.uface{filter:none;opacity:1}

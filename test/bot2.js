@@ -72,13 +72,14 @@ function answerFor(s, pr){
       return {accept: got >= gave, cards}; }
     case 'walkRepair': {
       const W = s.walk || {walkers:[i]}; const partner = W.walkers.find(j=>j!==i);
-      const own = s.stacks.solar.find(id=>H.hasCubes(p, H.fixCost(p,H.ev(id).fix)));
+      const open = s.stacks.solar.filter(id=>!((s.walk&&s.walk.asks)||[]).some(a=>a.card===id));
+      const own = open.find(id=>H.hasCubes(p, H.fixCost(p,H.ev(id).fix)));
       if(own!=null) return {card:own, give:H.fixCost(p,H.ev(own).fix)};
       if(partner!=null){ const q = s.players[partner];
-        for(const id of s.stacks.solar){ const c = H.fixCost(p,H.ev(id).fix); const g = {}, rest = {}; RES.forEach(r=>{ const k = Math.min(c[r]||0, p.res[r]||0); if(k) g[r]=k; if((c[r]||0)-k>0) rest[r]=(c[r]||0)-k; });
+        for(const id of open){ const c = H.fixCost(p,H.ev(id).fix); const g = {}, rest = {}; RES.forEach(r=>{ const k = Math.min(c[r]||0, p.res[r]||0); if(k) g[r]=k; if((c[r]||0)-k>0) rest[r]=(c[r]||0)-k; });
           if(H.hasCubes(q, rest)) return {card:id, give:g}; } }
       return {done:true}; }
-    case 'walkContribute': return {accept: H.hasCubes(p, pr.rest)};
+    case 'walkContribute': { const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {cards:ok}; }
   }
   return null;
 }
