@@ -104,7 +104,7 @@ FW.newGame = function(opts){
   const rules = {}; FW.RULES.forEach(r => rules[r.id] = !!(opts.rules||{})[r.id]);
   rules.C1 = true; // base game always
   const s = {
-    version:1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
+    version:1, walkV: opts.walkV===2 ? 2 : 1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
     phase:1, round:1, step:'events', startPlayer:0, turn:0, log:[], over:null,
     tracks:{}, funding:0, deck:[], discard:[], orders:[], gcSupply:{R:0,P:0},
     upgradeDeck:[], upgradeRow:[], upgrades:[], patchCards:{},
@@ -585,9 +585,15 @@ function useAirlockToken(s, m){
   // Shawna (Dec 16): the acting walker takes their cube and settles every repair first; THEN the partner takes their
   // cube and answers all the asks in one go (one hand-off, not back and forth)
   if(!a.cube) s.queue.push({type:'gainCube', player:i, why:'Spacewalk'});
-  s.walk = {walkers, lead:i, solo:{}, joint:[], fixed:0, asks:[]};
-  if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
-  else walkHandOff(s, i, true);
+  if(s.walkV>=2){
+    s.walk = {walkers, lead:i, solo:{}, joint:[], fixed:0, asks:[]};
+    if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
+    else walkHandOff(s, i, true);
+  } else {   // games started before Dec 16 19:45 keep the old back-and-forth flow, so saved and online games replay exactly
+    walkers.filter(j=>j!==i).forEach(j=>s.queue.push({type:'gainCube', player:j, why:'Spacewalk'}));
+    s.walk = {walkers, solo:{}, joint:[], fixed:0};
+    if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'}); else s.walk = null;
+  }
   s.airlock = s.airlock.filter(x=>x.since===now); occupy(s,'walk',i,'astro');
   log(s, `${walkers.map(j=>pname(s,j)).join(' and ')} go on a spacewalk! Each gets 1 Research, 1 Publicity and a cube.`, 'good');
   if(s.queue.length) s.pendingAdvance = true; else advanceTurnIfNeeded(s);
@@ -686,6 +692,19 @@ function answer(s, q, m){
       log(s, `${p.name} accepts ${a.name}'s trade.`, 'good'); return null; }
     case 'walkRepair': {
       const W = s.walk; if(!W) return null;
+      if(!(s.walkV>=2)){ // old flow
+        if(m.done || !s.stacks.solar.length){ finishWalk(s); return null; }
+        const id = m.card; if(!s.stacks.solar.includes(id)) return 'Choose an active solar event.';
+        const cost = fixCost(p, ev(id).fix, m.omit);
+        const give = {}; RES.forEach(r=>{ const g=Math.max(0, Math.min(cost[r]||0, +((m.give||{})[r])||0)); if(g) give[r]=g; });
+        if(!hasCubes(p, give)) return 'You do not have those cubes.';
+        const rest = {}; RES.forEach(r=>{ const d=(cost[r]||0)-(give[r]||0); if(d>0) rest[r]=d; });
+        const partner = W.walkers.find(j=>j!==q.player);
+        if(sumVals(rest)>0 && partner==null) return 'Pay the whole cost: nobody else is out with you.';
+        payCubes(p, give);
+        if(!sumVals(rest)){ fixSolar(s, id, [q.player]); s.queue.splice(1,0,{type:'walkRepair', player:q.player, why:'Spacewalk repairs'}); return null; }
+        s.queue.splice(1,0,{type:'walkContribute', player:partner, from:q.player, card:id, give, rest, why:'Spacewalk repairs'});
+        return null; }
       if(m.done || !walkOpen(s).length){ walkHandOff(s, q.player); return null; }
       const id = m.card; if(!s.stacks.solar.includes(id)) return 'Choose an active solar event.';
       if(W.asks.some(a=>a.card===id)) return 'You already asked your partner about that one.';
@@ -702,6 +721,11 @@ function answer(s, q, m){
       else walkHandOff(s, q.player);
       return null; }
     case 'walkContribute': {
+      if(!q.asks){ // old flow: one card at a time, then back to the walker
+        const a = s.players[q.from];
+        if(!m.accept || !hasCubes(p, q.rest)){ addCubes(a, q.give); log(s, `${p.name} does not chip in, so ${ev(q.card).title} stays broken (${a.name} keeps their cubes).`); }
+        else { payCubes(p, q.rest); fixSolar(s, q.card, sumVals(q.give)?[q.from, q.player]:[q.player]); }
+        s.queue.splice(1,0,{type:'walkRepair', player:q.from, why:'Spacewalk repairs'}); return null; }
       // one answer for every ask: m.cards = the cards they pay for (or m.accept = all / none)
       const a = s.players[q.from]; const yes = Array.isArray(m.cards) ? m.cards.map(Number) : (m.accept ? q.asks.map(x=>x.card) : []);
       const need = {}; q.asks.filter(x=>yes.includes(x.card)).forEach(x=>RES.forEach(r=>need[r]=(need[r]||0)+(x.rest[r]||0)));

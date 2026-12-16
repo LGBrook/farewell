@@ -831,7 +831,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .uface .tname{color:#fff!important;opacity:1}.tile.t8.uface{filter:none;opacity:1}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:28 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:31 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -1054,7 +1054,7 @@ FW.newGame = function(opts){
   const rules = {}; FW.RULES.forEach(r => rules[r.id] = !!(opts.rules||{})[r.id]);
   rules.C1 = true; // base game always
   const s = {
-    version:1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
+    version:1, walkV: opts.walkV===2 ? 2 : 1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
     phase:1, round:1, step:'events', startPlayer:0, turn:0, log:[], over:null,
     tracks:{}, funding:0, deck:[], discard:[], orders:[], gcSupply:{R:0,P:0},
     upgradeDeck:[], upgradeRow:[], upgrades:[], patchCards:{},
@@ -1535,9 +1535,15 @@ function useAirlockToken(s, m){
   // Shawna (Dec 16): the acting walker takes their cube and settles every repair first; THEN the partner takes their
   // cube and answers all the asks in one go (one hand-off, not back and forth)
   if(!a.cube) s.queue.push({type:'gainCube', player:i, why:'Spacewalk'});
-  s.walk = {walkers, lead:i, solo:{}, joint:[], fixed:0, asks:[]};
-  if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
-  else walkHandOff(s, i, true);
+  if(s.walkV>=2){
+    s.walk = {walkers, lead:i, solo:{}, joint:[], fixed:0, asks:[]};
+    if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'});
+    else walkHandOff(s, i, true);
+  } else {   // games started before Dec 16 19:45 keep the old back-and-forth flow, so saved and online games replay exactly
+    walkers.filter(j=>j!==i).forEach(j=>s.queue.push({type:'gainCube', player:j, why:'Spacewalk'}));
+    s.walk = {walkers, solo:{}, joint:[], fixed:0};
+    if(s.stacks.solar.length) s.queue.push({type:'walkRepair', player:i, why:'Spacewalk repairs'}); else s.walk = null;
+  }
   s.airlock = s.airlock.filter(x=>x.since===now); occupy(s,'walk',i,'astro');
   log(s, `${walkers.map(j=>pname(s,j)).join(' and ')} go on a spacewalk! Each gets 1 Research, 1 Publicity and a cube.`, 'good');
   if(s.queue.length) s.pendingAdvance = true; else advanceTurnIfNeeded(s);
@@ -1636,6 +1642,19 @@ function answer(s, q, m){
       log(s, `${p.name} accepts ${a.name}'s trade.`, 'good'); return null; }
     case 'walkRepair': {
       const W = s.walk; if(!W) return null;
+      if(!(s.walkV>=2)){ // old flow
+        if(m.done || !s.stacks.solar.length){ finishWalk(s); return null; }
+        const id = m.card; if(!s.stacks.solar.includes(id)) return 'Choose an active solar event.';
+        const cost = fixCost(p, ev(id).fix, m.omit);
+        const give = {}; RES.forEach(r=>{ const g=Math.max(0, Math.min(cost[r]||0, +((m.give||{})[r])||0)); if(g) give[r]=g; });
+        if(!hasCubes(p, give)) return 'You do not have those cubes.';
+        const rest = {}; RES.forEach(r=>{ const d=(cost[r]||0)-(give[r]||0); if(d>0) rest[r]=d; });
+        const partner = W.walkers.find(j=>j!==q.player);
+        if(sumVals(rest)>0 && partner==null) return 'Pay the whole cost: nobody else is out with you.';
+        payCubes(p, give);
+        if(!sumVals(rest)){ fixSolar(s, id, [q.player]); s.queue.splice(1,0,{type:'walkRepair', player:q.player, why:'Spacewalk repairs'}); return null; }
+        s.queue.splice(1,0,{type:'walkContribute', player:partner, from:q.player, card:id, give, rest, why:'Spacewalk repairs'});
+        return null; }
       if(m.done || !walkOpen(s).length){ walkHandOff(s, q.player); return null; }
       const id = m.card; if(!s.stacks.solar.includes(id)) return 'Choose an active solar event.';
       if(W.asks.some(a=>a.card===id)) return 'You already asked your partner about that one.';
@@ -1652,6 +1671,11 @@ function answer(s, q, m){
       else walkHandOff(s, q.player);
       return null; }
     case 'walkContribute': {
+      if(!q.asks){ // old flow: one card at a time, then back to the walker
+        const a = s.players[q.from];
+        if(!m.accept || !hasCubes(p, q.rest)){ addCubes(a, q.give); log(s, `${p.name} does not chip in, so ${ev(q.card).title} stays broken (${a.name} keeps their cubes).`); }
+        else { payCubes(p, q.rest); fixSolar(s, q.card, sumVals(q.give)?[q.from, q.player]:[q.player]); }
+        s.queue.splice(1,0,{type:'walkRepair', player:q.from, why:'Spacewalk repairs'}); return null; }
       // one answer for every ask: m.cards = the cards they pay for (or m.accept = all / none)
       const a = s.players[q.from]; const yes = Array.isArray(m.cards) ? m.cards.map(Number) : (m.accept ? q.asks.map(x=>x.card) : []);
       const need = {}; q.asks.filter(x=>yes.includes(x.card)).forEach(x=>RES.forEach(r=>need[r]=(need[r]||0)+(x.rest[r]||0)));
@@ -2366,7 +2390,8 @@ function cleanOpts(o){
   const rules = {}; FW.RULES.forEach(r=>{ if(o.rules && o.rules[r.id]===true) rules[r.id] = true; });
   const difficulty = FW.DIFFICULTY[o.difficulty] ? o.difficulty : 'normal';
   const seed = Number.isInteger(o.seed) ? o.seed>>>0 : 1;
-  return {players, rules, difficulty, seed};
+  const out = {players, rules, difficulty, seed}; if(o.walkV===2) out.walkV = 2;   // spacewalk flow v2 (Dec 16); older games keep v1
+  return out;
 }
 net.cleanOpts = cleanOpts;
 net.available = () => !!(FW.FIREBASE_CONFIG || /[?&]net=local/.test(location.search));
@@ -2710,7 +2735,7 @@ function setupScreen(){
   };
   const gather = () => { const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
     const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
-    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0}; };
+    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0, walkV:2}; };
   const bo = $('#online'); if(bo) bo.onclick = async () => { bo.disabled = true; bo.textContent = 'Creating…';
     try{ const code = await FW.net.create(gather()); location.hash = 'g='+code; openOnline(code, true); }
     catch(e){ bo.disabled = false; bo.textContent = 'Create online game'; toast('Could not create the game: '+e.message, 'bad'); } };
@@ -2720,7 +2745,7 @@ function setupScreen(){
   const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); app.viewer=null; render(); };
 }
 function startGame(opts){
-  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0;
+  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0; if(opts.walkV==null) opts.walkV = 2;
   app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date().toISOString(), t0:Date.now(), opts, moves:[], undos:0};
   app.s = FW.newGame(opts); app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null;
   save(); render();
@@ -3134,6 +3159,15 @@ function promptModal(s, q){
     $$('[data-card]',m).forEach(el=>el.onclick=()=>{ card = +el.dataset.card; $$('[data-card] .card',m).forEach(c=>c.classList.toggle('sel', c.closest('[data-card]')===el)); draw(); });
     $('#w-done',m).onclick = () => send({done:true});
     $('#pc-ok',m).onclick = () => { if(card==null) return; const give={}; RES.forEach(r=>{ const v=num(m,'g'+r); if(v) give[r]=v; }); send({card, give}); };
+  }
+  else if(q.type==='walkContribute' && !q.asks){   // games started before the one-hand-off spacewalk
+    const a = s.players[q.from], e = H.ev(q.card);
+    const paid = RES.filter(r=>q.give[r]).map(r=>`${q.give[r]} ${r}`).join(', ');
+    const m = modal(`<h2>${esc(p.name)}: chip in to fix ${esc(e.title)}?</h2><p>${esc(a.name)} pays ${paid||'nothing'}. The rest is up to you: if you pay, you both score half the repair (rounded up); if you refuse, it stays broken and ${esc(a.name)} keeps their cubes.</p>
+      ${W}<div class="row">${FW.eventCard(q.card,{cls:'sm'})}<div><h3>You would pay</h3>${needHTML(p,q.rest)}</div></div>
+      <div class="choices"><button class="ghost" id="c-no">Refuse</button><button class="primary" id="c-yes" ${H.hasCubes(p,q.rest)?'':'disabled'}>Pay the rest</button></div>`, {closable:false, cls:'wide'});
+    $('#c-no',m).onclick = () => send({accept:false});
+    $('#c-yes',m).onclick = () => send({accept:true});
   }
   else if(q.type==='walkContribute'){
     const a = s.players[q.from];

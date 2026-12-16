@@ -79,7 +79,7 @@ function answerFor(s, pr){
         for(const id of open){ const c = H.fixCost(p,H.ev(id).fix); const g = {}, rest = {}; RES.forEach(r=>{ const k = Math.min(c[r]||0, p.res[r]||0); if(k) g[r]=k; if((c[r]||0)-k>0) rest[r]=(c[r]||0)-k; });
           if(H.hasCubes(q, rest)) return {card:id, give:g}; } }
       return {done:true}; }
-    case 'walkContribute': { const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {cards:ok}; }
+    case 'walkContribute': { if(!pr.asks) return {type:'answer', player:pr.player, accept: H.hasCubes(p, pr.rest)}; const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {cards:ok}; }
   }
   return null;
 }

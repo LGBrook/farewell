@@ -190,7 +190,7 @@ function setupScreen(){
   };
   const gather = () => { const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
     const players = FW.COLORS.slice(0,n).map((c,i)=>({name: ($(`[data-name="${i}"]`).value||c.crew).slice(0,20), color:c.id}));
-    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0}; };
+    return {players, rules, difficulty: $('input[name=diff]:checked').value, seed:(Math.random()*4294967296)>>>0, walkV:2}; };
   const bo = $('#online'); if(bo) bo.onclick = async () => { bo.disabled = true; bo.textContent = 'Creating…';
     try{ const code = await FW.net.create(gather()); location.hash = 'g='+code; openOnline(code, true); }
     catch(e){ bo.disabled = false; bo.textContent = 'Create online game'; toast('Could not create the game: '+e.message, 'bad'); } };
@@ -200,7 +200,7 @@ function setupScreen(){
   const rs = $('#resume'); if(rs) rs.onclick = () => { app.s = saved.s; app.undo = []; app.record = saved.record||null; app.settings = saved.settings||app.settings; app.seenReveal = saved.seenReveal; app.seenCleanup = saved.seenCleanup; markSeen(app.s); app.viewer=null; render(); };
 }
 function startGame(opts){
-  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0;
+  opts = JSON.parse(JSON.stringify(opts)); if(opts.seed==null) opts.seed = (Math.random()*4294967296)>>>0; if(opts.walkV==null) opts.walkV = 2;
   app.record = {format:'farewell-game-record', v:1, build:FW.BUILD||'', started:new Date().toISOString(), t0:Date.now(), opts, moves:[], undos:0};
   app.s = FW.newGame(opts); app.undo = []; app.viewer = null; app.token = null; app.seenReveal = null;
   save(); render();
@@ -614,6 +614,15 @@ function promptModal(s, q){
     $$('[data-card]',m).forEach(el=>el.onclick=()=>{ card = +el.dataset.card; $$('[data-card] .card',m).forEach(c=>c.classList.toggle('sel', c.closest('[data-card]')===el)); draw(); });
     $('#w-done',m).onclick = () => send({done:true});
     $('#pc-ok',m).onclick = () => { if(card==null) return; const give={}; RES.forEach(r=>{ const v=num(m,'g'+r); if(v) give[r]=v; }); send({card, give}); };
+  }
+  else if(q.type==='walkContribute' && !q.asks){   // games started before the one-hand-off spacewalk
+    const a = s.players[q.from], e = H.ev(q.card);
+    const paid = RES.filter(r=>q.give[r]).map(r=>`${q.give[r]} ${r}`).join(', ');
+    const m = modal(`<h2>${esc(p.name)}: chip in to fix ${esc(e.title)}?</h2><p>${esc(a.name)} pays ${paid||'nothing'}. The rest is up to you: if you pay, you both score half the repair (rounded up); if you refuse, it stays broken and ${esc(a.name)} keeps their cubes.</p>
+      ${W}<div class="row">${FW.eventCard(q.card,{cls:'sm'})}<div><h3>You would pay</h3>${needHTML(p,q.rest)}</div></div>
+      <div class="choices"><button class="ghost" id="c-no">Refuse</button><button class="primary" id="c-yes" ${H.hasCubes(p,q.rest)?'':'disabled'}>Pay the rest</button></div>`, {closable:false, cls:'wide'});
+    $('#c-no',m).onclick = () => send({accept:false});
+    $('#c-yes',m).onclick = () => send({accept:true});
   }
   else if(q.type==='walkContribute'){
     const a = s.players[q.from];

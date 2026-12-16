@@ -25,7 +25,7 @@ function botMove(s){
       const W=s.walk, partner = W && W.walkers.find(j=>j!==pr.player);
       if(partner!=null && open.length && r()<0.5){ const id2=open[0]; const f=H.ev(id2).fix, g={}; RES.forEach(x=>{ const k=Math.min(p.res[x], Math.ceil((f[x]||0)/2)); if(k) g[x]=k; }); return {type:'answer', player:pr.player, card:id2, give:g}; }
       return {type:'answer', player:pr.player, done:true}; }
-    case 'walkContribute': { const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(r()<0.7 && Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {type:'answer', player:pr.player, cards:ok}; }
+    case 'walkContribute': { if(!pr.asks) return {type:'answer', player:pr.player, accept: H.hasCubes(p, pr.rest)}; const ok = []; const left = Object.assign({}, p.res); pr.asks.forEach(x=>{ if(r()<0.7 && Object.entries(x.rest).every(([k,v])=>(left[k]||0)>=v)){ ok.push(x.card); Object.entries(x.rest).forEach(([k,v])=>left[k]-=v); } }); return {type:'answer', player:pr.player, cards:ok}; }
     case 'supplyPick': return {type:'answer', player:pr.player, cube: pick(RES.filter(x=>s.rocket.cargo[x]>0))};
   }
   throw new Error('no bot answer for '+pr.type);
