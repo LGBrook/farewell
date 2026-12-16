@@ -887,7 +887,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .card.upgrade.uface-card.sel .ufbig .uface{box-shadow:0 0 0 4px #FFD66B}.card.upgrade.uface-card.pickable{cursor:pointer}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 20:05 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 20:06 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -1314,7 +1314,7 @@ function spaceWhy(s, sp, i, kind){
       break; }
     case 'control': {
       const build = s.upgradeRow.some(id=>{ const c=upgradeCost(s,upg(id),p); const c2 = p.character==='engineer' ? upgradeCost(s,upg(id),p,RES.find(r=>c.cubes[r]>(p.res[r]||0))) : c; return p.R>=c2.R && hasCubes(p,c2.cubes); });
-      const card = p.hand.some(id=>ev(id).hand);
+      const card = p.hand.length>0;   // any event card in hand can be activated (rulebook)
       if(!build && !card) return 'You cannot afford any upgrade on offer and have no card to activate.';
       break; }
     case 'comm': if(!p.hand.length && !p.R && !p.P) return 'Nothing to send: no cards, Research or Publicity.'; break;
@@ -1496,7 +1496,11 @@ function place(s, m){
         log(s, `${p.name} builds ${u.name}!`, 'good');
       } else if(a.activate!=null){
         const k = p.hand.indexOf(a.activate); if(k<0) return 'That card is not in your hand.';
-        const e = ev(a.activate); if(!e.hand) return 'That card cannot be activated.';
+        const e = ev(a.activate);
+        if(!e.hand){   // rulebook: "Activate an event card from your hand" - any event card takes effect now
+          p.hand.splice(k,1); log(s, `${p.name} activates ${e.title} from their hand.`, 'event'); resolveEvent(s, a.activate);
+          if(s.queue.length) s.pendingAdvance = true;
+          break; }
         p.hand.splice(k,1); s.discard.push(a.activate);
         if(e.hand==='adrenaline'){ p.phaseBonus++; r.astro++; s.extraTurn = i; log(s, `${p.name} takes an Adrenaline Shot: an extra token for the phase, and acts again.`, 'good'); }
         if(e.hand==='nobel'){ p.P += 3; log(s, `${p.name} cashes in a Nobel Prize: +3 Publicity.`, 'good'); }
@@ -2606,7 +2610,7 @@ FW.rulebookHTML = function(s){
    <p class="rbnote">Airlock: your partner can be another player's free token or the robot. Two tokens of one color can't both be inside. Nobody may enter while someone is on the Space Walk this round. Next round, either token may spacewalk or leave and take another action.</p>
    <h4>Resources</h4><ul>${['comm','supply','reactor','rec'].map(room).join('')}</ul>
    <h4>Points</h4><ul>${['lab','camera','library'].map(room).join('')}</ul>
-   <h4>Cards and building</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
+   <h4>Cards</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
    <h4>Hull breaches</h4><p>Patch an open breach by taking its hatch space and paying: ${[1,2,3,4].map(h=>`<b>${h}</b> ${costText(FW.HOLES[h].cost)} (drains ${FW.HOLES[h].loss} O₂ a round)`).join(', ')}.</p>`],
   ['gc','Ground Control', `<p>Each player has 1 Ground Control token a round. Each space holds 1 token.</p>
    <ul>${['lobby','food','robot','draw1'].map(room).join('')}
@@ -3377,11 +3381,11 @@ function chooseSpace(sp){
     return;
   }
   if(sp==='control'){
-    const handAct = p.hand.filter(id=>H.ev(id).hand);
+    const handAct = p.hand.slice();   // rulebook: activate any event card from your hand (it takes effect now)
     const m = modal(`<h2>Control Panel</h2><p>Build one upgrade, or activate one card from your hand.</p>${W}
       <div class="cards">${s.upgradeRow.map((id,k)=>`<div class="pickwrap" data-pick="b${k}">${FW.upgradeCard(id,s,p,{cls:'sm pickable'})}</div>`).join('')}</div>
       ${p.character==='engineer'?`<p>Engineer discount: skip one cube of ${cubePicker('omit')}</p>`:''}
-      ${handAct.length?`<h3>Activate from your hand</h3><div class="cards">${handAct.map(id=>`<div class="pickwrap" data-pick="a${id}">${FW.eventCard(id,{cls:'sm pickable'})}</div>`).join('')}</div>`:''}${okRow()}`, {cls:'wide'});
+      ${handAct.length?`<h3>Activate a card from your hand</h3><p class="fine">A hand card gives you its bonus. Any other event card takes effect right now, exactly as if it had been revealed.</p><div class="cards">${handAct.map(id=>`<div class="pickwrap" data-pick="a${id}">${FW.eventCard(id,{cls:'sm pickable'})}</div>`).join('')}</div>`:''}${okRow()}`, {cls:'wide'});
     let omit = null; $$('[data-name=omit] .cp',m).forEach(b=>b.onclick=()=>{ omit=b.dataset.cube; $$('[data-name=omit] .cp',m).forEach(x=>x.classList.toggle('on',x===b)); });
     pickConfirm(m,'pick',v=>v[0]==='b'?`Build ${H.upg(s.upgradeRow[+v.slice(1)]).name}`:`Activate ${H.ev(+v.slice(1)).title}`, v=>{
       if(v[0]==='b') return go({build:+v.slice(1), omit});

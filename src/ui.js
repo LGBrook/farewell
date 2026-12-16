@@ -736,11 +736,11 @@ function chooseSpace(sp){
     return;
   }
   if(sp==='control'){
-    const handAct = p.hand.filter(id=>H.ev(id).hand);
+    const handAct = p.hand.slice();   // rulebook: activate any event card from your hand (it takes effect now)
     const m = modal(`<h2>Control Panel</h2><p>Build one upgrade, or activate one card from your hand.</p>${W}
       <div class="cards">${s.upgradeRow.map((id,k)=>`<div class="pickwrap" data-pick="b${k}">${FW.upgradeCard(id,s,p,{cls:'sm pickable'})}</div>`).join('')}</div>
       ${p.character==='engineer'?`<p>Engineer discount: skip one cube of ${cubePicker('omit')}</p>`:''}
-      ${handAct.length?`<h3>Activate from your hand</h3><div class="cards">${handAct.map(id=>`<div class="pickwrap" data-pick="a${id}">${FW.eventCard(id,{cls:'sm pickable'})}</div>`).join('')}</div>`:''}${okRow()}`, {cls:'wide'});
+      ${handAct.length?`<h3>Activate a card from your hand</h3><p class="fine">A hand card gives you its bonus. Any other event card takes effect right now, exactly as if it had been revealed.</p><div class="cards">${handAct.map(id=>`<div class="pickwrap" data-pick="a${id}">${FW.eventCard(id,{cls:'sm pickable'})}</div>`).join('')}</div>`:''}${okRow()}`, {cls:'wide'});
     let omit = null; $$('[data-name=omit] .cp',m).forEach(b=>b.onclick=()=>{ omit=b.dataset.cube; $$('[data-name=omit] .cp',m).forEach(x=>x.classList.toggle('on',x===b)); });
     pickConfirm(m,'pick',v=>v[0]==='b'?`Build ${H.upg(s.upgradeRow[+v.slice(1)]).name}`:`Activate ${H.ev(+v.slice(1)).title}`, v=>{
       if(v[0]==='b') return go({build:+v.slice(1), omit});

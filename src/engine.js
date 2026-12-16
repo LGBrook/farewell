@@ -308,7 +308,7 @@ function spaceWhy(s, sp, i, kind){
       break; }
     case 'control': {
       const build = s.upgradeRow.some(id=>{ const c=upgradeCost(s,upg(id),p); const c2 = p.character==='engineer' ? upgradeCost(s,upg(id),p,RES.find(r=>c.cubes[r]>(p.res[r]||0))) : c; return p.R>=c2.R && hasCubes(p,c2.cubes); });
-      const card = p.hand.some(id=>ev(id).hand);
+      const card = p.hand.length>0;   // any event card in hand can be activated (rulebook)
       if(!build && !card) return 'You cannot afford any upgrade on offer and have no card to activate.';
       break; }
     case 'comm': if(!p.hand.length && !p.R && !p.P) return 'Nothing to send: no cards, Research or Publicity.'; break;
@@ -490,7 +490,11 @@ function place(s, m){
         log(s, `${p.name} builds ${u.name}!`, 'good');
       } else if(a.activate!=null){
         const k = p.hand.indexOf(a.activate); if(k<0) return 'That card is not in your hand.';
-        const e = ev(a.activate); if(!e.hand) return 'That card cannot be activated.';
+        const e = ev(a.activate);
+        if(!e.hand){   // rulebook: "Activate an event card from your hand" - any event card takes effect now
+          p.hand.splice(k,1); log(s, `${p.name} activates ${e.title} from their hand.`, 'event'); resolveEvent(s, a.activate);
+          if(s.queue.length) s.pendingAdvance = true;
+          break; }
         p.hand.splice(k,1); s.discard.push(a.activate);
         if(e.hand==='adrenaline'){ p.phaseBonus++; r.astro++; s.extraTurn = i; log(s, `${p.name} takes an Adrenaline Shot: an extra token for the phase, and acts again.`, 'good'); }
         if(e.hand==='nobel'){ p.P += 3; log(s, `${p.name} cashes in a Nobel Prize: +3 Publicity.`, 'good'); }

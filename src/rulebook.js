@@ -54,7 +54,7 @@ FW.rulebookHTML = function(s){
    <p class="rbnote">Airlock: your partner can be another player's free token or the robot. Two tokens of one color can't both be inside. Nobody may enter while someone is on the Space Walk this round. Next round, either token may spacewalk or leave and take another action.</p>
    <h4>Resources</h4><ul>${['comm','supply','reactor','rec'].map(room).join('')}</ul>
    <h4>Points</h4><ul>${['lab','camera','library'].map(room).join('')}</ul>
-   <h4>Cards and building</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
+   <h4>Cards</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
    <h4>Hull breaches</h4><p>Patch an open breach by taking its hatch space and paying: ${[1,2,3,4].map(h=>`<b>${h}</b> ${costText(FW.HOLES[h].cost)} (drains ${FW.HOLES[h].loss} O₂ a round)`).join(', ')}.</p>`],
   ['gc','Ground Control', `<p>Each player has 1 Ground Control token a round. Each space holds 1 token.</p>
    <ul>${['lobby','food','robot','draw1'].map(room).join('')}
