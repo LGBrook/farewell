@@ -979,7 +979,8 @@ function hidePeek(){ const pk = $('#peek'); if(pk) pk.hidden = true; }
 
 // Shawna (Dec 16): wherever the text says O₂, H₂O, Power, Food, Research or Publicity, show its symbol instead.
 // Works on text nodes after anything renders (board, cards, logs, modals); the word stays as title/aria-label.
-const SYM_RE = /(^|[^\w])(H₂O|H2O|O₂|O2|Power|Food|Research|Publicity)(?![\w₂])/g;
+// Exception (Shawna, Dec 16): "O₂ Regulator" / "H₂O Regulator" stay written out.
+const SYM_RE = /(^|[^\w])(H₂O|H2O|O₂|O2|Power|Food|Research|Publicity)(?![\w₂])(?!\s+[Rr]egulator)/g;
 function symHTML(w){
   const B = (FW.BOARD7||{}).sym||{}; const k = w==='H2O'?'H₂O':w==='O2'?'O₂':w;
   const svg = k==='Research' ? FW.tokenIcon('R',15) : k==='Publicity' ? FW.tokenIcon('P',15) : B[k];

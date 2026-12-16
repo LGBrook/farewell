@@ -648,7 +648,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .sym svg{width:1.25em;height:1.25em}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 00:32 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 00:51 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -3051,7 +3051,8 @@ function hidePeek(){ const pk = $('#peek'); if(pk) pk.hidden = true; }
 
 // Shawna (Dec 16): wherever the text says O₂, H₂O, Power, Food, Research or Publicity, show its symbol instead.
 // Works on text nodes after anything renders (board, cards, logs, modals); the word stays as title/aria-label.
-const SYM_RE = /(^|[^\w])(H₂O|H2O|O₂|O2|Power|Food|Research|Publicity)(?![\w₂])/g;
+// Exception (Shawna, Dec 16): "O₂ Regulator" / "H₂O Regulator" stay written out.
+const SYM_RE = /(^|[^\w])(H₂O|H2O|O₂|O2|Power|Food|Research|Publicity)(?![\w₂])(?!\s+[Rr]egulator)/g;
 function symHTML(w){
   const B = (FW.BOARD7||{}).sym||{}; const k = w==='H2O'?'H₂O':w==='O2'?'O₂':w;
   const svg = k==='Research' ? FW.tokenIcon('R',15) : k==='Publicity' ? FW.tokenIcon('P',15) : B[k];
