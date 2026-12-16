@@ -772,7 +772,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 @media (max-width:700px){ #chat{left:8px;right:8px;width:auto;top:auto;bottom:calc(46vh + 8px);max-height:40vh} }
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 18:56 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 19:00 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.FIREBASE_CONFIG = {"apiKey":"AIzaSyAcT1MJRTxZr5a19NFSActWToOOb0egjcs","authDomain":"farewell-6a68d.firebaseapp.com","projectId":"farewell-6a68d","storageBucket":"farewell-6a68d.firebasestorage.app","messagingSenderId":"893276404251","appId":"1:893276404251:web:0d1e6c2bd5de4f38a916be"};
 ;
@@ -2022,7 +2022,7 @@ function tile8(s, key, r){
   const st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` + (D ? `;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${pad+8}px` : '');
   const edge = D ? `<svg class="dockedge" width="${r.w}" height="${r.h}" style="position:absolute;left:${r.x}px;top:${r.y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
-    <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c};margin-left:${pad}px"></div>
+    <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c}"></div>
     <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon||''}</span><span class="tname">${esc(b.name||key)}</span></div>
     <div class="formula">${b.formula||''}</div>${acc?`<b class="acc">${acc}</b>`:''}${extra}</div></div>
     <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>

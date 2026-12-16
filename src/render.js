@@ -292,7 +292,7 @@ function tile8(s, key, r){
   const st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` + (D ? `;clip-path:path('${D.d}');border:none;border-radius:0;--dockpad:${pad+8}px` : '');
   const edge = D ? `<svg class="dockedge" width="${r.w}" height="${r.h}" style="position:absolute;left:${r.x}px;top:${r.y}px;overflow:visible;pointer-events:none" aria-hidden="true"><path d="${D.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
-    <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c};margin-left:${pad}px"></div>
+    <div class="scn" style="left:${pad}px">${g.scene}</div><div class="band" style="background:${c}"></div>
     <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${c}">${b.icon||''}</span><span class="tname">${esc(b.name||key)}</span></div>
     <div class="formula">${b.formula||''}</div>${acc?`<b class="acc">${acc}</b>`:''}${extra}</div></div>
     <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>
