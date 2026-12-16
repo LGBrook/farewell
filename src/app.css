@@ -884,3 +884,4 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 #topbar .tbph .ph2:not(.cur){opacity:.7}
 @media (max-width:900px){ #topbar .tbph{gap:8px;padding:3px 8px} #topbar .tbph .ph2{font-size:10px;gap:4px} #topbar .tbph .ph2 .evchip{display:none} #topbar .tbph .ph2 .pp i{width:10px;height:10px} }
 @media (max-width:900px){ #topbar .tbph .ph2 .gl{display:none} #topbar .tbph{max-width:100%;overflow-x:auto} }
+.ahnote{background:#13284A;border:1px solid #2F5BD3;border-radius:8px;padding:6px 10px;color:#CFE0FF}

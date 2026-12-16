@@ -34,6 +34,8 @@ function act(m){
     // the turn ends when the next turn / event step starts; a decision for a player on ANOTHER device also needs Confirm first
     d.ready = res.state.over || np.type==='turn' || np.type==='submit' || res.state.step!=='actions' || (np.player!=null && np.player!==d.seat && FW.net.on && !FW.net.mySeats.includes(np.player));
     playFor(m, res.state.log.slice(res.state.log.length>before ? before : -3));
+    // unloading just started: send the turn now so players on other devices can pick their cubes ahead (Shawna, Dec 16)
+    if(FW.net.on && np.type==='supplyPick' && pr0.type!=='supplyPick' && np.order.some(j=>!FW.net.mySeats.includes(j))){ render(); confirmTurn(); toast('Unloading started: everyone can choose their cubes now.'); return true; }
     render(); return true;
   }
   return commit(m, res);
@@ -42,7 +44,7 @@ function confirmTurn(){
   const d = app.draft; if(!d || app.sending) return;
   if(FW.net.on){
     const N = FW.net, idx0 = N.applied.length; app.sending = true; d.sendingAt = idx0;
-    (async () => { for(let k=0;k<d.moves.length;k++){ const ok = await N.send(d.moves[k], idx0+k); if(!ok){ app.sending = false; app.draft = null; toast('Someone else moved first. The board is up to date now; try again.', 'bad'); app.s = N.state; render(); return; } }
+    app.sendP = (async () => { for(let k=0;k<d.moves.length;k++){ const ok = await N.send(d.moves[k], idx0+k); if(!ok){ app.sending = false; app.draft = null; toast('Someone else moved first. The board is up to date now; try again.', 'bad'); app.s = N.state; render(); return; } }
       app.sending = false; const before = d.base; app.draft = null; if(N.state) app.s = N.state; pingNext(d.states[d.states.length-1], before); render(); })();
     render(); return;
   }
@@ -60,7 +62,7 @@ function undoDraft(){
 function commit(m, res){
   if(FW.net.on){   // online: send the move; every device (this one too) applies it when the move list updates
     app.token = null; app.sending = true;
-    FW.net.send(m).then(ok=>{ app.sending = false; if(!ok) toast('Someone else moved first. The board is up to date now; try again.', 'bad'); else if(m.type!=='alerts' && m.type!=='wish') pingNext(res.state, app.s); });
+    (app.sendP||Promise.resolve()).then(()=>FW.net.send(m)).then(ok=>{ app.sending = false; if(!ok) toast('Someone else moved first. The board is up to date now; try again.', 'bad'); else if(m.type!=='alerts' && m.type!=='wish') pingNext(res.state, app.s); });
     return true;
   }
   const before = app.s.log.length;
@@ -604,7 +606,10 @@ function promptModal(s, q){
   else if(q.type==='supplyPick'){
     const order = q.order.map(j=>esc(s.players[j].name)).join(' → ');
     const max = Math.min(q.left, H.rocketLoad(s)); const picks = [];
-    const m = modal(`<h2>${esc(p.name)}: take ${max} cube${max>1?'s':''} from the rocket</h2><p>Tap ${max>1?`up to ${max} cubes (tap the same color twice for two)`:'a cube'}, then Confirm once. Picks go round 3 at a time until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes on board.</p>${W}${cubePicker('c',{count:r=>`${s.rocket.cargo[r]||0} on board`})}<div class="wishlist" id="pk"></div>${okRow('Confirm', '<button class="ghost" id="b-wish">Wish list for later picks</button>')}`, {closable:false});
+    // cubes already taken for this pick from the saved list (Shawna: looked like "it only let me take one")
+    const got = []; for(let k=s.log.length-1; k>=0 && got.length<UNLOAD; k--){ const mt = /^(.*) takes 1 (\w+) from the rocket \(picked ahead\)\.$/.exec(s.log[k].text||''); if(!mt || mt[1]!==p.name) break; got.unshift(mt[2]); }
+    const aheadNote = got.length && q.left<UNLOAD ? `<p class="ahnote">Your saved picks already took ${got.map(c=>FW.cube(c,16)).join(' ')}. ${max<q.left?'':`The rest of your list has run out on the rocket, so choose your last ${max}.`}</p>` : '';
+    const m = modal(`<h2>${esc(p.name)}: take ${max} ${got.length&&q.left<UNLOAD?'more ':''}cube${max>1?'s':''} from the rocket</h2>${aheadNote}<p>Tap ${max>1?`up to ${max} cubes (tap the same color twice for two)`:'a cube'}, then Confirm once. Picks go round 3 at a time until the rocket is empty (${order}). ${H.rocketLoad(s)} cubes on board.</p>${W}${cubePicker('c',{count:r=>`${s.rocket.cargo[r]||0} on board`})}<div class="wishlist" id="pk"></div>${okRow('Confirm', '<button class="ghost" id="b-wish">Wish list for later picks</button>')}`, {closable:false});
     const left = r => (s.rocket.cargo[r]||0) - picks.filter(x=>x===r).length;
     const draw = () => { $('#pk',m).innerHTML = picks.length ? picks.map((c,k)=>`<button class="wchip" data-k="${k}" title="Remove">${FW.cube(c,20)} ${c} ✕</button>`).join('') : '<span class="fine">Nothing picked yet.</span>';
       $$('#pk [data-k]',m).forEach(b=>b.onclick=()=>{ picks.splice(+b.dataset.k,1); draw(); });
