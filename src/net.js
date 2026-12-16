@@ -123,8 +123,8 @@ net.say = async function(text, seat){
   try{ await net.backend.say(net.code, {p, name, text, t:Date.now()}); return true; }catch(e){ net.chatErr = e; return false; }
 };
 net.close = function(){ if(net.unwatch) net.unwatch(); if(net.unchat){ net.unchat(); net.unchat = null; } net.chat = []; Object.assign(net, {on:false, code:null, game:null, applied:[], mySeats:[], state:null, unwatch:null}); };
-net.send = async function(m){
-  const idx = net.applied.length;
+net.send = async function(m, at){
+  const idx = Number.isInteger(at) ? at : net.applied.length;
   try{ await net.backend.push(net.code, idx, {m:JSON.stringify(m), t:Date.now(), p:m.player}); return true; }
   catch(e){ return false; }
 };

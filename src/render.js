@@ -281,6 +281,7 @@ const LANE_UPG = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'
 const UPG_BONUS = {o2reg:'+2 O₂', h2oreg:'+2 H₂O', solar:'+3 Power', scrubbers:'+1 C', wind:'+1 H'};
 const LANE_OF = {o2:['o2','O₂'], h2o:['h2o','H₂O'], walk:['solar','Power']};
 // upgraded action text (design upf): 'set' replaces the room's formula, 'add' prints a bonus line under it
+FW.upFormulaFor = (u,b)=>upFormula(u,b);
 function upFormula(ups, base){ const U = FW.BOARD8.upf||{}; const set = ups.map(u=>(U[u]||{}).set).find(Boolean); return set || base || ''; }
 function upAdds(ups){ const U = FW.BOARD8.upf||{}; const a = ups.map(u=>(U[u]||{}).add).filter(Boolean); return a.length ? `<div class="upadd">${a.join('')}</div>` : ''; }
 const ROOM_OF_UPG = {}; Object.entries(UPG_AT).forEach(([k,l])=>{ if(!LANE_UPG[k]) l.forEach(u=>ROOM_OF_UPG[u]=k); });

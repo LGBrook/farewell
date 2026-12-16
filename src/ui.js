@@ -22,8 +22,42 @@ function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
 function act(m){
   const res = FW.act(app.s, m);
   if(res.error){ toast(res.error, 'bad'); return false; }
+  if(FW.net.on && m.player!=null && !FW.net.mySeats.includes(m.player)){ toast('That seat is played on another device.', 'bad'); return false; }
+  // Shawna (Dec 16): your turn's moves stay on your screen until you press Confirm; Undo works until then (online too)
+  const D = app.draft, pr0 = FW.prompt(app.s);
+  if(!D && pr0.type==='turn' && m.player===pr0.player) app.draft = {seat:m.player, base:app.s, moves:[], states:[], ready:false, baseLen:FW.net.on?FW.net.applied.length:0};
+  if(app.draft && !app.draft.ready){
+    const d = app.draft; const before = app.s.log.length;
+    d.moves.push(m); d.states.push(res.state); app.s = res.state; app.token = null;
+    const np = FW.prompt(res.state);
+    // the turn ends when the next turn / event step starts; a decision for a player on ANOTHER device also needs Confirm first
+    d.ready = res.state.over || np.type==='turn' || np.type==='submit' || res.state.step!=='actions' || (np.player!=null && np.player!==d.seat && FW.net.on && !FW.net.mySeats.includes(np.player));
+    playFor(m, res.state.log.slice(res.state.log.length>before ? before : -3));
+    render(); return true;
+  }
+  return commit(m, res);
+}
+function confirmTurn(){
+  const d = app.draft; if(!d || app.sending) return;
+  if(FW.net.on){
+    const N = FW.net, idx0 = N.applied.length; app.sending = true; d.sendingAt = idx0;
+    (async () => { for(let k=0;k<d.moves.length;k++){ const ok = await N.send(d.moves[k], idx0+k); if(!ok){ app.sending = false; app.draft = null; toast('Someone else moved first. The board is up to date now; try again.', 'bad'); app.s = N.state; render(); return; } }
+      app.sending = false; app.draft = null; if(N.state) app.s = N.state; render(); })();
+    render(); return;
+  }
+  let prev = d.base;
+  d.moves.forEach((m,k)=>{ app.undo.push(prev); prev = d.states[k]; if(app.record) app.record.moves.push({m, t:Date.now()-app.record.t0}); });
+  if(app.undo.length>30) app.undo.splice(0, app.undo.length-30);
+  app.draft = null; app.s = prev; app.viewer = app.settings.hideHands ? null : app.viewer; save(); render();
+}
+function undoDraft(){
+  const d = app.draft; d.moves.pop(); d.states.pop();
+  app.s = d.states.length ? d.states[d.states.length-1] : d.base; d.ready = false;
+  if(!d.moves.length) app.draft = null;
+  app.token = null; closeModal(); render(); toast('Undone.');
+}
+function commit(m, res){
   if(FW.net.on){   // online: send the move; every device (this one too) applies it when the move list updates
-    if(m.player!=null && !FW.net.mySeats.includes(m.player)){ toast('That seat is played on another device.', 'bad'); return false; }
     app.token = null; app.sending = true;
     FW.net.send(m).then(ok=>{ app.sending = false; if(!ok) toast('Someone else moved first. The board is up to date now; try again.', 'bad'); });
     return true;
@@ -45,6 +79,8 @@ function playFor(m, added){
   else if(m.type==='place') S.fx('place');
 }
 function undo(){
+  if(app.draft) return undoDraft();
+  if(FW.net.on) return toast('Moves you already confirmed can’t be undone online.');
   if(FW.net.on) return toast('Undo is not available in online games.');
   if(!app.undo.length) return toast('Nothing to undo.');
   app.s = app.undo.pop(); if(app.record && app.record.moves.length){ app.record.moves.pop(); app.record.undos++; } app.token = null; save(); render(); toast('Undone.');
@@ -181,7 +217,14 @@ async function openOnline(code, showSeats){
     let first = true, caughtUp = false;
     await FW.net.open(code, what => {
       if(what==='bad'){ FW.net.close(); toast('That game’s setup is damaged, so it can’t be opened.', 'bad'); location.hash=''; return setupScreen(); }
-      const N = FW.net; app.s = N.state;
+      const N = FW.net;
+      if(app.draft && what==='moves'){ const d = app.draft;
+        if(d.sendingAt!=null && N.applied.length < d.sendingAt + d.moves.length) return;   // our confirmed moves still arriving
+        if(d.sendingAt==null && N.applied.length===d.baseLen){ render(); return; }
+        if(d.sendingAt==null){ app.draft = null; toast('The game moved on from another device; your unconfirmed turn was dropped.', 'bad'); }
+        else app.draft = null; }
+      else if(app.draft && what!=='moves'){ render(); return; }
+      app.s = N.state;
       // Shawna (Dec 16): opening or refreshing a game jumps straight to the present; reveal and end-of-round animations only play for moves that arrive while you watch
       if(what==='moves' && !caughtUp){ caughtUp = true; markSeen(app.s); }
       const recs = N.records||[];
@@ -239,6 +282,7 @@ function render0(){
   renderDock(s, pr, who);
   padForDock();
   if(app.tutorial) tutorialStep();
+  if(app.draft && app.draft.ready) return;      // waiting for Confirm: no reveal, round-end walkthrough or end screen yet
   if(s.over) return showEnd(s);
   // reveal modal once per round
   const rk = `${s.phase}.${s.round}`;
@@ -258,7 +302,7 @@ function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
   return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph">Phase ${['I','II','III'][s.phase-1]||'III'} • Round ${Math.min(3,s.round)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
-   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
+   ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
@@ -440,6 +484,9 @@ function snapTo(k){
 }
 function renderDock(s, pr, who){
   const d = $('#dock');
+  if(app.draft && app.draft.ready){ const p = s.players[app.draft.seat];
+    d.innerHTML = `<div class="pass confirmbar" style="--pc:${colorHex(p)}">${FW.meeple(colorHex(p),34)}<div><b>${esc(p.name)}: end your turn?</b><small>${app.sending?'Sending…':(()=>{ const q = FW.prompt(s); return q.type!=='turn' && q.type!=='submit' && q.player!=null && q.player!==app.draft.seat ? `Look it over. Confirm sends it to ${esc(s.players[q.player].name)} for their decision; Undo takes back your last step.` : 'Look it over. Undo takes back your last step; Confirm ends your turn and passes play on.'; })()}</small></div><span class="dock-btns"><button class="ghost" id="b-dundo" ${app.sending?'disabled':''}>Undo</button><button class="primary" id="b-confirm" ${app.sending?'disabled':''}>Confirm</button></span></div>`;
+    $('#b-dundo').onclick = undoDraft; $('#b-confirm').onclick = confirmTurn; return; }
   if(s.over){ d.innerHTML=''; return; }
   if(pr.type!=='turn' && pr.type!=='submit' && app.holdPrompts){
     d.innerHTML = `<div class="dock-head"><b>Round summary</b><small>Watch the end-of-round steps on the board, then press Continue.${pr.player!=null?` ${esc(s.players[pr.player].name)} has a decision next.`:''}</small></div>`;
@@ -1026,8 +1073,16 @@ function peekHTML(el){
   const cards = sys && s.stacks[sys].length ? `<div class="peekcards">${s.stacks[sys].map(id=>FW.eventCard(id,{cls:'sm'})).join('')}</div>` : '';
   const closed = s.flags.closed && s.flags.closed[sp] ? '<p class="warn">Closed this round.</p>' : '';
   const b7 = ((FW.BOARD7||{}).spaces||{})[sp];
-  const purpose = b7 && b7.purpose ? `<div class="purpose" style="color:${b7.color}"><i style="background:${b7.color}"></i>${esc(b7.purpose)}</div>` : '';
-  return `<div class="peekbox"><h3>${esc(info.name)}</h3>${whyH}${purpose}<p>${esc(info.text)}</p>${b7&&b7.formula?`<div class="formula">${b7.formula}</div>`:''}${closed}${who?`<p class="fine">Here now: ${who}</p>`:''}${sys?`<p class="fine">${s.stacks[sys].length?`Ongoing events (−${H.trackLoss(s,sys)} each round):`:'No ongoing events here.'}</p>`:''}${cards}</div>`;
+  // station rooms: colour + label = what the room gives (BoardISS8 groups), not the old who-it-helps colours
+  const g8 = FW.BOARD8 && FW.BOARD8.spaces[sp]; const GL = {vitals:'Vitals', resources:'Resources', points:'Points', cards:'Cards & building'};
+  const pc = g8 ? g8.color : b7 && b7.color, pt = g8 ? 'Gives: '+(GL[g8.group]||g8.group) : b7 && b7.purpose;
+  const purpose = pt ? `<div class="purpose" style="color:${pc}"><i style="background:${pc}"></i>${esc(pt)}</div>` : '';
+  const ups = g8 ? (FW.UPG_AT[sp]||[]).filter(u=>s.upgrades.includes(u)) : [];
+  const fm = g8 && FW.upFormulaFor ? FW.upFormulaFor(ups, b7&&b7.formula) : b7&&b7.formula;
+  // piles that collect on a room each round: say how many are there now (Shawna: Video Camera publicity)
+  const ACC = {camera:['Publicity',s.camera,true], o2:['C',s.accrue.o2,s.upgrades.includes('scrubbers')], kitchen:['O',s.accrue.kitchen.O,s.upgrades.includes('plants')], walk:['H',s.accrue.walk,s.upgrades.includes('wind')], supply:['Al',s.accrue.supply,s.upgrades.includes('recycler')]}[sp];
+  const accH = ACC && ACC[2] ? `<p class="accnow"><b>${ACC[1]||0} ${ACC[0]==='Publicity'?'Publicity':FW.RES_INFO[ACC[0]].name}</b> waiting here now (+1 each round). Whoever takes this room takes them all.</p>` : '';
+  return `<div class="peekbox"><h3>${esc(info.name)}</h3>${whyH}${purpose}${accH}<p>${esc(info.text)}</p>${fm?`<div class="formula">${fm}</div>`:''}${closed}${who?`<p class="fine">Here now: ${who}</p>`:''}${sys?`<p class="fine">${s.stacks[sys].length?`Ongoing events (−${H.trackLoss(s,sys)} each round):`:'No ongoing events here.'}</p>`:''}${cards}</div>`;
 }
 function showPeek(el, x, y){
   const html = peekHTML(el); const pk = $('#peek');
@@ -1103,5 +1158,5 @@ FW.boot = function(){
   if(g && FW.net.available()) return openOnline(g.toUpperCase(), false);
   setupScreen();
 };
-FW.app = app; FW.ui = {render, act, chooseSpace, showReveal, showEnd};
+FW.app = app; FW.ui = {render, act, chooseSpace, showReveal, showEnd, confirmTurn, undo};
 })();

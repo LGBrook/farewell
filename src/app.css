@@ -808,3 +808,4 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .uface.lane .ltxt small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-height:31px}
 .uface.lane .ltxt{bottom:30px}
 .tile.t8 .tname .upn{background:#9B86E0;color:#fff;border-radius:5px;padding:0 4px;font-size:10px}
+#peek .accnow{background:rgba(255,214,107,.14);border:1px solid rgba(255,214,107,.6);border-radius:8px;padding:4px 8px;color:#FFE7A3}
