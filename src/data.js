@@ -57,12 +57,12 @@ FW.CHARACTERS = [
 ];
 
 FW.COLORS = [
- {id:'red', name:'Red', hex:'#E5484D', animal:'Eagle', crew:'Sam Talbot'},
- {id:'blue', name:'Blue', hex:'#3E7BFA', animal:'Bear', crew:'Misha Topotygin'},
- {id:'orange', name:'Orange', hex:'#F08A3C', animal:'Beaver', crew:'Timber Mapleton'},
- {id:'purple', name:'Purple', hex:'#9B6BF2', animal:'Monkey', crew:'Sakura Sarutobi'},
- {id:'pink', name:'Pink', hex:'#E86FB0', animal:'Red Squirrel', crew:'Noisette Rouge'},
- {id:'green', name:'Green', hex:'#34B27B', animal:'Wolf', crew:'Romolo Lupino'}
+ {id:'red', name:'Red', hex:'#E5484D', animal:'Eagle', crew:'Sam'},
+ {id:'blue', name:'Blue', hex:'#3E7BFA', animal:'Bear', crew:'Misha'},
+ {id:'orange', name:'Orange', hex:'#F08A3C', animal:'Beaver', crew:'Timber'},
+ {id:'purple', name:'Purple', hex:'#9B6BF2', animal:'Monkey', crew:'Sakura'},
+ {id:'pink', name:'Pink', hex:'#E86FB0', animal:'Red Squirrel', crew:'Noisette'},
+ {id:'green', name:'Green', hex:'#34B27B', animal:'Wolf', crew:'Romolo'}
 ];
 
 // Hole patch costs and O2 loss per round (from the board)
