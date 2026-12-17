@@ -889,3 +889,4 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .aheadseat{border-left:4px solid var(--pc);background:rgba(255,255,255,.03);border-radius:10px;padding:6px 10px;margin:6px 0}
 .ahwho,.pickwho{display:flex;align-items:center;gap:8px}.ahwho b,.pickwho b{color:var(--pc);font-size:16px}.ahwho small,.pickwho small{color:#B8C6DE}
 .pickwho{border-left:4px solid var(--pc);padding:4px 10px;margin-bottom:4px;background:rgba(255,255,255,.04);border-radius:8px}
+.uface .formula,.uface .ufhead,.uface .upadd{flex-shrink:0}

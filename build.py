@@ -108,7 +108,7 @@ def build_board8():
         'airlock':  {'add': icons.row(n_('enter during spacewalks too'))},
         'staffing': {'add': icons.row(n_('+1 token for everyone'))},
         'rocket':   {'add': icons.row(icons.icon('rocket', 12, Gn), n_('holds 25'))},
-        'efficiency': {'add': icons.row(icons.icon('rocket', 12, Gn), n_('back to pad'))},
+        'efficiency': {'add': '<span style="font-size:8.5px;font-weight:800;color:'+Gn+';font-family:Inter,sans-serif;white-space:normal;line-height:1.15">Rocket stays on the pad: load it there, no Launch needed</span>'},
     }
     PX = L['px_per_mm']; W, H = L['W'], L['H']
     # static background: stars, planet limb, spine, one beam per row, connector, main truss, 8 slim panels

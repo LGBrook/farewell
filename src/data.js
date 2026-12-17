@@ -12,7 +12,7 @@ FW.RES_INFO = {
   Au:{name:'Gold',letter:'Au',spine:'#E0B320',spineInk:'#3A2C00',top:'#F6DC7E',front:'#E6BC2C',side:'#A9830F',ink:'#3A2C00'}
 };
 // Physical cube supply (rulebook component list)
-FW.SUPPLY = {O:25,H:20,C:10,Al:10,Au:8};
+FW.SUPPLY = {O:40,H:35,C:20,Al:20,Au:12};   // cubes in the box (Dec 17: enough for the busiest games; no hard limit)
 
 // Upgrades: cost from the upgrade card file. costC4 = Streamlined cost (C4), "set" = one of each cube.
 FW.UPGRADES = [
@@ -30,7 +30,7 @@ FW.UPGRADES = [
  {id:'patch', name:'Patch', cost:{R:2,Al:2,C:1}, text:'The builder keeps this card and may discard it on their turn to patch any hole for free.'},
  {id:'wind', name:'Solar Wind Harvester', cost:{R:2,Al:3,Au:1}, text:'Each round 1 H collects on the Spacewalk; spacewalkers split it evenly.'},
  {id:'recycler', name:'Aluminum Recycler', cost:{R:2,C:2,Al:1,Au:1}, text:'Each round 1 Al collects on the Docking Bay; whoever uses it takes them.'},
- {id:'efficiency', name:'Improved Rocket Efficiency', cost:{R:2,H:2,C:1,Al:1,Au:1}, text:'After unloading, the rocket skips the VAB and goes straight back to the launch pad.', textC3:null},
+ {id:'efficiency', name:'Improved Rocket Efficiency', cost:{R:2,H:2,C:1,Al:1,Au:1}, text:'After unloading, the rocket comes back to the launch pad instead of Ground Control. Load it right there; at the end of any round it has cargo, it flies to the Docking Bay. No Launch action needed.', textC3:null},
  {id:'advert', name:'Advertising Campaign', cost:{R:1,Au:1,C:1,H:1,O:1}, text:'Each Publicity is worth twice as much when lobbying Congress.'}
 ];
 
@@ -86,7 +86,8 @@ FW.RULES = [
  {id:'C6', name:'Overflow waits', desc:'Order cards that do not fit on the rocket wait for the next flight instead of being discarded.'},
  {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true},
  {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'},
- {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'}
+ {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'},
+ {id:'C10', name:'Cheaper upgrades', desc:'Every upgrade costs 1 less Research (never less than 1). Off = the Research printed on the original upgrade cards.'}
 ];
 // C8: events per round added for the player count (printed on the setup card)
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};

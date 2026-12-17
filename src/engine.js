@@ -40,7 +40,8 @@ function upgradeCost(s, u, p, omit){
   const base = (rule(s,'C4') && u.costC4) ? u.costC4 : u.cost;
   const cubes = {}; RES.forEach(r=>cubes[r]=(base[r]||0) + (base.set||0));
   if(p && p.character==='engineer' && omit && cubes[omit]>0) cubes[omit]--;
-  return {R: base.R||0, cubes};
+  const R = rule(s,'C10') ? Math.max(1, (base.R||0)-1) : (base.R||0);   // C10 (Dec 17): 1 less Research, minimum 1
+  return {R, cubes};
 }
 
 // ---------- spaces ----------
@@ -320,14 +321,14 @@ function spaceWhy(s, sp, i, kind){
       if(!rocketLoad(s) && !s.rocket.food) return 'The rocket is empty: load orders or food first.';
       break;
     case 'load':
-      if(s.rocket.pos!==1) return 'Orders can only be loaded while the rocket is at the VAB.';
+      if(s.rocket.pos!==1 && !(s.rocket.pos===2 && s.upgrades.includes('efficiency'))) return 'Orders can only be loaded while the rocket is at Ground Control.';
       if(!s.orders.length) return 'The Orders pile is empty.';
       if(rocketLoad(s)>=capacity(s)) return 'The rocket is full.';
       break;
     case 'food': if(s.rocket.pos===3) return null; break;
   }
   if(sp.startsWith('res_')){
-    if(s.rocket.pos!==1) return 'Orders can only be loaded while the rocket is at the VAB.';
+    if(s.rocket.pos!==1 && !(s.rocket.pos===2 && s.upgrades.includes('efficiency'))) return 'Orders can only be loaded while the rocket is at Ground Control.';
     const t=sp.slice(4); if(!s.orders.some(id=>ev(id).value[t])) return `No order card shows ${t}.`;
   }
   if(sp.startsWith('hole')){ const n=+sp.slice(4); const c=fixCost(p, FW.HOLES[n].cost); if(!hasCubes(p,c)) return `Needs ${fmtNeed(p,c)}.`; }
