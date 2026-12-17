@@ -324,9 +324,8 @@ function fundTrack(s, compact){
   o += `<span class="fdmark" title="Crew funding: ${FW.money(s.funding)}" style="left:${(f>0?cx(f)+cw/2:-mk/2-3)-mk/2}px;top:${y-mk*0.75}px;width:${mk}px;height:${mk}px"></span>`;
   let n = 0;
   [1,2,3].forEach(p=>{ const g = goals[p-1], R = FW.roundsIn(s,p), c = PH_COL[p-1];
-    const Lx = cx(p===1?1:goals[p-2]+1), Gx = cx(g)+cw/2;   // rounds spread evenly over the phase, last one under the goal (Shawna, Dec 17)
-    for(let i=1;i<=R;i++){ n++; const x = Lx + (Gx-Lx)*i/R, cur = s.phase===p && s.round===i && !s.over, done = p<s.phase || (p===s.phase && i<s.round) || s.over;
-      o += `<span class="fdr ${cur?'cur':''} ${done?'done':''}" title="Phase ${['I','II','III'][p-1]}, round ${i}${i===R?' (goal checked after this round)':''}" style="left:${(x-cr/2).toFixed(1)}px;top:${y+ch+(compact?4:6)}px;width:${cr}px;height:${cr}px;--pc:${c}">${n}</span>`; }
+    for(let i=1;i<=R;i++){ n++; const v = g-(R-i), cur = s.phase===p && s.round===i && !s.over, done = p<s.phase || (p===s.phase && i<s.round) || s.over;
+      o += `<span class="fdr ${cur?'cur':''} ${done?'done':''}" title="Phase ${['I','II','III'][p-1]}, round ${i}${i===R?' (goal checked after this round)':''}" style="left:${cx(v)+cw/2-cr/2}px;top:${y+ch+(compact?4:6)}px;width:${cr}px;height:${cr}px;--pc:${c}">${n}</span>`; }
     o += `<span class="fdt" style="left:${cx(g)+cw/2-1}px;top:${y+ch}px;height:${compact?4:6}px;background:${c}"></span>`;
     if(!compact){ const L = cx(p===1?1:goals[p-2]+1), Rr = cx(g)+cw;
       o += `<span class="fdb ${s.phase===p?'cur':''}" style="left:${L}px;top:${y+ch+34}px;width:${Rr-L}px;--pc:${c}"><b>Phase ${['I','II','III'][p-1]}</b><span class="evchip" title="${FW.eventsPerRound(s,p)} event cards revealed each round"><svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true"><rect x="0.75" y="0.75" width="7.5" height="10.5" rx="1.5" fill="#F2A0B6" stroke="#fff" stroke-width="1"/></svg>${FW.eventsPerRound(s,p)}</span></span>`; }
