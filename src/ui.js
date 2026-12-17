@@ -372,7 +372,7 @@ function playerCard(s, p, i, who){
 }
 // Points counter B3 (Shawna's pick, Dec 17; design ScoreTiersB3.dc.html): one row per category, five tier columns
 // aligned across rows (-1 .. +4, crew-card colours), one box per count, player's marker on the current count.
-const PTC = {'-1':'#7A2E35',1:'#4A4E57',2:'#6B5E3A',3:'#8C7426',4:'#B8901E'}, TIERS = [-1,1,2,3,4];
+const PTC = {'-1':'#7A2E35',1:'#4A4E57',2:'#6E6440',3:'#A8692B',4:'#F2C14E'}, TIERS = [-1,1,2,3,4];
 const SCAT = [['Upgrades','upgrades','upgradesBuilt'],['Repairs','repairs','repairs'],['Papers','papers','papers'],['Spacewalks','spacewalks','spacewalks']];
 function tierOf(tab, v){ for(const [min,pt] of tab) if(v>=min) return pt; return tab[tab.length-1][1]; }
 function tierCounts(tab){ const top = tab[0][0], m = {}; TIERS.forEach(x=>m[x]=[]); for(let v=0; v<=top; v++) m[tierOf(tab,v)].push(v===top?v+'+':String(v)); return m; }
@@ -382,7 +382,7 @@ function scoreTracks(p){
   const fl = x => Math.max(1.6, ...C.map(m=>m[x].length));
   const grid = `grid-template-columns:auto ${TIERS.map(x=>fl(x)+'fr').join(' ')}`;
   const lab = x => x<0 ? '−1' : '+'+x;
-  const head = `<span></span>${TIERS.map(x=>`<span class="b3h" style="background:${PTC[x]}">${lab(x)} pt</span>`).join('')}`;
+  const head = `<span></span>${TIERS.map(x=>`<span class="b3h" style="background:${PTC[x]}${x===4?';color:#2A1E00':''}">${lab(x)} pt</span>`).join('')}`;
   const rows = SCAT.map(([nm,k,f],ci)=>{ const v = p[f]||0, top = T[k][0][0], cur = v>=top ? top+'+' : String(v);
     return `<span class="b3n" title="${nm}: ${v} (${lab(tierOf(T[k],v))} point${Math.abs(tierOf(T[k],v))===1?'':'s'})">${nm}</span>` + TIERS.map(x=>`<span class="b3c" style="background:${PTC[x]}">${C[ci][x].map(c=>`<i class="${c===cur?'on':''}">${c}${c===cur?`<b class="b3m" style="background:${col}"></b>`:''}</i>`).join('')}</span>`).join(''); }).join('');
   const lost = (p.dead||0)+(p.sentHome||0);
