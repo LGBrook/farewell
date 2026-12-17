@@ -898,9 +898,11 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .ahwho,.pickwho{display:flex;align-items:center;gap:8px}.ahwho b,.pickwho b{color:var(--pc);font-size:16px}.ahwho small,.pickwho small{color:#B8C6DE}
 .pickwho{border-left:4px solid var(--pc);padding:4px 10px;margin-bottom:4px;background:rgba(255,255,255,.04);border-radius:8px}
 .uface .formula,.uface .ufhead,.uface .upadd{flex-shrink:0}
+
+.pcard.gcseat{background:linear-gradient(180deg,#14233F,#0F1B33)}.mscard{background:#0B1630;border:1px solid #2F4A7A;border-radius:10px;padding:6px 8px;margin:6px 0;font-size:12px}.mscard>b{display:block;color:#FFD66B}.mscard>small{display:block;color:#9FB2D3;margin-bottom:4px}.msrow{display:flex;justify-content:space-between;gap:8px;color:#CFE0FF}.msrow b{color:#fff}.msrow.tot{border-top:1px solid #2F4A7A;margin-top:3px;padding-top:3px}.msrow.tot b{color:#FFD66B}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:28 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:37 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.PUSH = {"worker": "", "vapid": "BAQooJ-ie-NUjJkg1R-H4UX4lpLEFwaMxYnQaAHgYym6Ug0j7sHwLLm9V7Isj2QQUN54xMkXFZ74MMUihS8Vw68"};
 ;
@@ -996,14 +998,15 @@ FW.RULES = [
  {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'},
  {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'},
  {id:'C10', name:'Cheaper upgrades', desc:'Every upgrade costs 1 less Research (never less than 1). Off = the Research printed on the original upgrade cards.'},
- {id:'C11', name:'Short first phase', desc:'Phase I has 2 rounds instead of 3 and its funding goal drops by $100M (Normal: $200M). Phases II and III are unchanged. Off = 3 rounds in every phase.'}
+ {id:'C11', name:'Short first phase', desc:'Phase I has 2 rounds instead of 3 and its funding goal drops by $100M (Normal: $200M). Phases II and III are unchanged. Off = 3 rounds in every phase.'},
+ {id:'C12', name:'Ground Control player (6 players)', desc:'With 6 players, the 6th person runs Ground Control: 4 Ground Control tokens a round and the robot, no astronauts, no hand, no health. Astronauts have no Ground Control token. Ground Control wins only if the crew survives, scoring the public Mission score card. Off = everyone is an astronaut with 1 Ground Control token.'}
 ];
 // C8: events per round added for the player count (printed on the setup card)
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};
 // C11 (Dec 17): Phase I is 2 rounds and its goal is $100M lower
 FW.roundsIn = (s, phase) => (s.rules && s.rules.C11 && (phase||s.phase)===1) ? 2 : 3;
 FW.goals = s => FW.DIFFICULTY[s.difficulty].goals.map((g,k)=> k===0 && s.rules && s.rules.C11 ? g-1 : g);
-FW.eventsPerRound = (s, phase) => Math.max(1, (phase||s.phase) + FW.DIFFICULTY[s.difficulty].eventsExtra + ((s.rules && s.rules.C8) ? (FW.PLAYER_EVENTS[s.players.length]||0) : 0));
+FW.eventsPerRound = (s, phase) => Math.max(1, (phase||s.phase) + FW.DIFFICULTY[s.difficulty].eventsExtra + ((s.rules && s.rules.C8) ? (FW.PLAYER_EVENTS[s.players.length - (s.gcSeat!=null?1:0)]||0) : 0));
 
 // Difficulty changes ONE thing: events per round = phase + this number (+ the C8 player-count row).
 // Funding goals ($300M / $700M / $1.1B), tracks at 20 and 10 health are the same at every level (Shawna, Dec 15).
@@ -1045,7 +1048,8 @@ const sumVals = o => Object.values(o||{}).reduce((a,b)=>a+b,0);
 function log(s, text, kind){ s.log.push({r:`${s.phase}.${s.round}`, text, kind:kind||'info'}); if(s.log.length>400) s.log.shift(); }
 function rule(s, id){ return !!s.rules[id]; }
 function alivePlayers(s){ return s.players.filter(p=>tokensOwned(s,p)>0); }
-function tokensOwned(s,p){ return Math.max(0, 2 + (s.upgrades.includes('staffing')?1:0) - p.dead - p.sentHome); }
+function tokensOwned(s,p){ if(p.gcSeat) return 0;   // C12: the Ground Control player has no crew tokens
+  return Math.max(0, 2 + (s.upgrades.includes('staffing')?1:0) - p.dead - p.sentHome); }
 function pname(s,i){ return s.players[i].name; }
 function clampTrack(v){ return Math.max(0, Math.min(20, v)); }
 function hasCubes(p, cost){ return RES.every(r => (p.res[r]||0) >= (cost[r]||0)); }
@@ -1155,8 +1159,10 @@ FW.newGame = function(opts){
     hand:[], dead:0, sentHome:0, upgradesBuilt:0, repairs:0, spacewalks:0,
     phaseBonus:0, fluNext:false, round:null
   }));
-  s.players.forEach(p => { for(let k=0;k<3;k++) p.hand.push(drawCard(s)); });
-  s.startPlayer = Math.floor(rnd(s)*s.players.length);
+  // C12 (Dec 17): at 6 players the 6th seat is the Ground Control player
+  if(rules.C12 && s.players.length===6){ s.gcSeat = 5; Object.assign(s.players[5], {gcSeat:true, role:null, character:null, res:{C:0,H:0,O:0,Al:0,Au:0}, R:0, P:0}); s.stats = {docks:0}; }
+  s.players.forEach(p => { if(!p.gcSeat) for(let k=0;k<3;k++) p.hand.push(drawCard(s)); });
+  s.startPlayer = Math.floor(rnd(s)*(s.players.length - (s.gcSeat!=null?1:0)));
   log(s, `New game: ${s.players.length} players, ${d.name} difficulty. ${pname(s,s.startPlayer)} starts.`);
   beginRound(s);
   return s;
@@ -1222,8 +1228,8 @@ function resolveEvent(s, id){
     case 'squabbles': s.flags.squabbles = true; log(s, `${e.title}: no one may use a space next to another player’s token this round.`, 'bad'); break;
     case 'airlockBroken': s.flags.closed.airlock = true; s.flags.airlockBroken = true; if(s.airlock.length){ log(s, `${e.title}: everyone in the airlock is pulled out and loses that token this round.`, 'bad'); s.airlock = []; } else log(s, `${e.title}: the airlock is closed this round.`, 'bad'); break;
     case 'newUpgrades': { const fresh = s.upgradeDeck.splice(0,4); if(fresh.length){ s.upgradeDeck.push(...s.upgradeRow); s.upgradeRow = fresh; } log(s, `${e.title}: 4 new upgrades are on offer.`, 'good'); break; }
-    case 'surge': s.flags.surgeFor = s.startPlayer; log(s, `${e.title}: ${pname(s,s.startPlayer)} gets an extra Ground Control action this round.`, 'good'); break;
-    case 'innovate': if(activeCards(s).length) s.queue.push({type:'innovate', player:s.startPlayer, why:e.title}); break;
+    case 'surge': s.flags.surgeFor = s.gcSeat!=null ? s.gcSeat : s.startPlayer; log(s, `${e.title}: ${pname(s,s.flags.surgeFor)} gets an extra Ground Control action this round.`, 'good'); break;
+    case 'innovate': if(activeCards(s).length) s.queue.push({type:'innovate', player:s.gcSeat!=null ? s.gcSeat : s.startPlayer, why:e.title}); break;
   }
 }
 function activeCards(s){ return [...s.stacks.o2, ...s.stacks.h2o, ...s.stacks.solar]; }
@@ -1257,7 +1263,8 @@ function setupActions(s){
       astro += p.phaseBonus + delta;
     }
     astro = Math.max(0, astro);
-    p.round = {astro, gc: owned>0 ? 1 : 0, robot: (s.robot.holder===i && s.robot.ready) ? 1 : 0, air: inAir, placedAny:false};
+    if(p.gcSeat){ p.round = {astro:0, gc:4 + (s.flags.surgeFor===i?1:0), robot:(s.robot.holder===i && s.robot.ready)?1:0, air:0, placedAny:false}; return; }
+    p.round = {astro, gc: owned>0 && s.gcSeat==null ? 1 : 0, robot: (s.robot.holder===i && s.robot.ready) ? 1 : 0, air: inAir, placedAny:false};
     if(s.flags.surgeFor===i && owned>0) p.round.gc++;
     if(p.fluNext && astro>0){ p.round.astro--; p.fluNext=false; occupy(s,'med',i,'astro'); healthChange(s,i,3); log(s, `${p.name} spends a token in the Medical Center with space flu (+3 health).`); }
   });
@@ -1894,7 +1901,7 @@ function reset(s){
   const pos0 = s.rocket.pos;
   // rocket
   if(!s.flags.rocketStuck){
-    if(s.rocket.pos===2 && (rocketLoad(s)>0 || s.rocket.food)){ s.rocket.pos = 3; log(s, `The rocket docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.`, 'good'); }
+    if(s.rocket.pos===2 && (rocketLoad(s)>0 || s.rocket.food)){ s.rocket.pos = 3; if(s.stats) s.stats.docks++; log(s, `The rocket docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.`, 'good'); }
   } else log(s, 'Rocket malfunction: the rocket stays put.', 'bad');
   cstep(s, {k:'rocket', g:'rocket', title:'Rocket', text: s.flags.rocketStuck ? 'Rocket malfunction: the rocket stays put.' : s.rocket.pos!==pos0 ? (s.rocket.pos===3 ? `The rocket launches and docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.` : 'The rocket moves.') : (s.rocket.pos===1 ? 'No orders to fly: the rocket waits at the VAB.' : s.rocket.pos===3 ? 'The rocket stays docked at the Docking Bay.' : 'The rocket waits on the launch pad.')});
   // robot becomes ready at end of the round it was taken
@@ -1902,7 +1909,7 @@ function reset(s){
   // tokens come back (airlock and brig stay)
   s.board = {};
   s.players.forEach(p=>p.round=null);
-  s.startPlayer = (s.startPlayer+1) % s.players.length;
+  s.startPlayer = (s.startPlayer+1) % s.players.length; if(s.startPlayer===s.gcSeat) s.startPlayer = (s.startPlayer+1) % s.players.length;
   cstep(s, {k:'tokens', g:'tokens', title:'Tokens come home', text:`Every token returns (Airlock and Brig stay). ${s.players[s.startPlayer].name} is the new first player.`});
   s.round++;
   if(s.round>FW.roundsIn(s)) phaseEnd(s); else beginRound(s);
@@ -1933,7 +1940,7 @@ function finishPhaseEnd(s){
   beginRound(s);
 }
 function gameOver(s, kind, text){
-  s.over = {kind, text, scores: FW.score(s)};
+  s.over = {kind, text}; s.over.scores = FW.score(s);   // kind first, so the winner is marked
   s.step = 'over';
   log(s, text, kind==='survived'?'good':'bad');
 }
@@ -1944,6 +1951,7 @@ FW.score = function(s){
   const sentHomeAll = s.players.reduce((a,p)=>a+p.sentHome,0);
   const finalGoal = goal(s,3);
   return s.players.map((p,i)=>{
+    if(p.gcSeat){ const parts = FW.gcScore(s); return {player:i, parts, total:Object.values(parts).reduce((a,b)=>a+b,0), won:false, gc:true}; }
     const t = FW.SCORE_TABLE;
     const parts = {
       upgrades: tier(t.upgrades, p.upgradesBuilt), repairs: tier(t.repairs, p.repairs),
@@ -1964,11 +1972,22 @@ FW.score = function(s){
     if(s.over && s.over.kind==='funding') won = p.role==='coward';
     return {player:i, parts, total, won};
   }).map((x,_,all)=>{
+    // Ground Control (C12) can only win when the crew survives, like everyone else here
     if(s.over && s.over.kind==='survived'){ const best=Math.max(...all.map(y=>y.total)); x.won = x.total===best; }
     return x;
   });
 };
 
+// C12 Ground Control player's public Mission score card (Shawna, Dec 17). Kept separate so it is easy to swap.
+FW.GC_SCORE_CARD = [
+  ['funding', '+1 per $100M over the final funding goal (at most 4)'],
+  ['docks', '+1 per rocket that docks at the Docking Bay'],
+  ['lost', '−2 per astronaut lost (dead or sent home, any player)'],
+];
+FW.gcScore = function(s){
+  const lost = s.players.reduce((a,p)=>a + (p.gcSeat?0:p.dead + p.sentHome), 0);
+  return {funding: Math.max(0, Math.min(4, s.funding - goal(s,3))), docks: (s.stats&&s.stats.docks)||0, lost: -2*lost};
+};
 FW.helpers = {canGive, UNLOAD_PICK, ev, upg, upgradeCost, capacity, rocketLoad, tokensOwned, slotsFor, occupants, goal, zone, trackLoss, TRACK_NAME, gcSpaces, STATION, NEIGHBORS, fixCost, hasCubes, activeCards, sumVals};
 })();
 
@@ -2627,7 +2646,7 @@ function scoreRows(){
   return `<table class="rbt"><tr><th>Points</th>${cats.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${[-1,1,2,3,4].map(p=>`<tr><td><b>${p>0?'+':''}${p}</b></td>${cats.map(c=>`<td>${band(T[c[0]],p)}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 FW.rulebookHTML = function(s){
-  const r = s ? s.rules : {}; const n = s ? s.players.length : 4;
+  const r = s ? s.rules : {}; const n = s ? s.players.length : 4; const gcp = !!(s && s.gcSeat!=null);
   const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
@@ -2644,7 +2663,7 @@ FW.rulebookHTML = function(s){
   ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases</b>: ${r.C11?'Phase I has 2 rounds and Phases II and III have 3 (8 rounds) [Changed C11]':'3 rounds each (9 rounds)'}. At the same time, each of you chases your own points and a secret role.</p>
    <p>The crew survives together only if the station holds out and Ground Control is funded at the end of every phase. If the crew survives, the player with the most points wins. If the mission fails, everyone loses${alien?' (except a Coward, see Roles)':''}.</p>
    <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>${vign('crew_conflict')}`],
-  ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.</li>
+  ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.${gcp?" With 6 players, the 6th person is the Ground Control player: they take 4 Ground Control tokens and the Mission score card instead, and astronauts take no Ground Control token.":""}</li>
    <li>Health starts at 10. All score markers start at 0.</li>
    <li>Food, Power, O₂ and H₂O start at 20, the top of each track. Funding starts at $0.</li>
    <li>Deal 3 event cards to each player. Lay out 4 upgrade cards face up on Ground Control.</li>
@@ -2673,10 +2692,16 @@ FW.rulebookHTML = function(s){
    <h4>Points</h4><ul>${['lab','camera','library'].map(room).join('')}</ul>
    <h4>Cards</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
    <h4>Hull breaches</h4><p>Patch an open breach by taking its hatch space and paying: ${[1,2,3,4].map(h=>`<b>${h}</b> ${costText(FW.HOLES[h].cost)} (drains ${FW.HOLES[h].loss} O₂ a round)`).join(', ')}.</p>`],
-  ['gc','Ground Control', `<p>Each player has 1 Ground Control token a round. Each space holds 1 token.</p>
+  ['gc','Ground Control', `<p>${gcp ? 'The Ground Control player places all Ground Control tokens (see below). Astronauts have none.' : 'Each player has 1 Ground Control token a round.'} Each space holds 1 token.</p>
    <ul>${['lobby','food','robot','draw1'].map(room).join('')}
    ${single ? room('load') : `<li><b>Load (5 spots, one per cube color).</b> Take a color: every face-up order card showing that color goes on the rocket. A card showing two colors loads whole.</li>`}
    ${room('launch')}</ul>`],
+  ...(r.C12 ? [['gcplayer','Six players: the Ground Control player', `<p>With 6 players, one person runs Ground Control from Earth instead of flying. The other 5 are astronauts${gcp?'':' (with fewer than 6 players, skip this section)'}.</p>
+   <ul><li><b>Ground Control</b> has 4 Ground Control tokens a round (5 with Surge Staffing), takes turns in the normal clockwise order, and controls the robot when it is free. No astronauts, health, cubes, hand or role.</li>
+   <li><b>Astronauts</b> have no Ground Control token. Ask Ground Control for what you need: orders loaded, a launch, Lobby Congress, the robot.</li>
+   <li>Events that help "the starting player" with Ground Control (Surge Staffing, Innovative Solution) go to Ground Control. Ground Control is never the first player.</li>
+   <li>Ground Control can win only if the crew survives. It scores the public <b>Mission score card</b>, which everyone can see during the game:</li></ul>
+   <table class="rbt"><tr><th>Mission score card</th></tr>${FW.GC_SCORE_CARD.map(([k,t])=>`<tr><td>${esc(t)}</td></tr>`).join('')}</table>`]] : []),
   ['cubes','Getting cubes', `${vign('rocket')}<ol class="rbsteps"><li><b>Order.</b> At the Comm Link, send any cards from your hand to the Orders pile at Ground Control. Orders lie face up; anyone may look.</li>
    <li><b>Load.</b> ${single?'At the Load space, choose which order cards go on the rocket, as many as fit.':'Take a Load spot to put every order showing that color on the rocket.'} The rocket holds 20 cubes. Food tokens from Food Shipment ride along and don't count. ${r.C6?'Orders that don\'t fit wait for the next flight.':'Orders that don\'t fit are discarded.'}</li>
    <li><b>Launch.</b> Take Launch to move the rocket to the launch pad (2). At the end of that round it docks at the Docking Bay (3).</li>
@@ -2886,11 +2911,11 @@ function setupScreen(){
     <p class="fine">Crew names are placeholders. Prototype • one device, pass-and-play • stand-in art • online and turn-by-turn play come next.</p>
   </div>`;
   let n = 4;
-  const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${c.animal}</small></div>`).join(''); };
+  const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${i===5 && ($('[data-rule="C12"]')||{}).checked ? 'Ground Control player' : c.animal}</small></div>`).join(''); };
   crew();
   $$('.count button').forEach(b=>b.onclick=()=>{ n=+b.dataset.n; $$('.count button').forEach(x=>x.classList.toggle('on',x===b)); crew(); });
   const rset = () => { const on = $$('[data-rule]').filter(c=>!c.disabled && c.checked).length, all = $$('[data-rule]').filter(c=>!c.disabled).length; const pr = ($$('input[name=preset]').find(x=>x.checked)||{}).value; $('#ruleset').textContent = `${pr==='original'?'Original rules':'Streamlined rules (recommended)'} · ${on} of ${all} options on. Tap to change.`; };
-  $$('[data-rule]').forEach(c=>c.addEventListener('change', rset)); const srb = $('#setup-rb'); if(srb) srb.onclick = () => showRules();
+  $$('[data-rule]').forEach(c=>c.addEventListener('change', rset)); $$('[data-rule="C12"], input[name=preset]').forEach(c=>c.addEventListener('change', ()=>setTimeout(()=>{ const vals = $$('[data-name]').map(x=>x.value); crew(); vals.forEach((v,i)=>{ const x=$(`[data-name="${i}"]`); if(x) x.value=v; }); }))); const srb = $('#setup-rb'); if(srb) srb.onclick = () => showRules();
   $$('input[name=preset]').forEach(r=>r.onchange=()=>{ setTimeout(rset,0); const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
   $('#start').onclick = () => {
     const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
@@ -3031,6 +3056,17 @@ function playerCard(s, p, i, who){
   // the real pieces, as on the board (Shawna, Dec 16): animal meeples, Ground Control token, robot, airlock token
   const col = colorHex(p);
   const toks = r ? `${Array(r.astro).fill(`<span class="tkm" title="Astronaut">${FW.meeple(col,18,p.name)}</span>`).join('')}${Array(r.gc).fill(`<span class="tkm" title="Ground Control token">${FW.gcToken(col,17,p.name)}</span>`).join('')}${Array(r.robot).fill(`<span class="tkm" title="Robot">${FW.robotIcon(20)}</span>`).join('')}${Array(r.air).fill(`<span class="tkm air" title="In the airlock">${FW.meeple(col,16,p.name)}</span>`).join('')}` : '';
+  if(p.gcSeat){   // C12: the Ground Control player (Dec 17) - no health, hand or cubes; public Mission score card
+    const g = FW.gcScore(s); const tot = g.funding + g.docks + g.lost;
+    return `<div class="pcard gcseat ${isTurn?'turn':''}" style="--pc:${col}">
+      <div class="ph1">${FW.gcToken(col,26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>Ground Control • 4 tokens a round${s.robot.holder===i?' • has the robot':''}</small></div>${''}</div>
+      <div class="mscard"><b>Mission score card</b><small>Ground Control wins only if the crew survives.</small>
+        <div class="msrow"><span>Funding over the final goal (+1 per $100M, max 4)</span><b>+${g.funding}</b></div>
+        <div class="msrow"><span>Rockets docked (+1 each)</span><b>+${g.docks}</b></div>
+        <div class="msrow"><span>Astronauts lost (−2 each)</span><b>${g.lost}</b></div>
+        <div class="msrow tot"><span>Score now</span><b>${tot}</b></div></div>
+      ${toks?`<div class="toks" title="Tokens left this round">${toks}</div>`:''}
+    </div>`; }
   const hp = Math.max(0,p.health)/p.maxHealth*100;
   const sub = s.step==='events' ? (i in s.submissions ? '<span class="pill ok">submitted</span>' : (owned&&p.hand.length?'<span class="pill">choosing…</span>':'')) : '';
   return `<div class="pcard ${isTurn?'turn':''} ${owned?'':'out'}" style="--pc:${colorHex(p)}">
@@ -3233,7 +3269,7 @@ function renderDock(s, pr, who){
   }
   const p = who!=null ? s.players[who] : null;
   const hideBtn = p && p.hand.length ? `<button class="ghost sm" id="b-hidehand">${app.settings.handHidden?'Show cards':'Hide cards'}</button>` : '';
-  const mine = (p ? `<button class="ghost sm" id="b-mine">My role${p.character?' & specialty':''}</button>` : '') + hideBtn;
+  const mine = (p && !p.gcSeat ? `<button class="ghost sm" id="b-mine">My role${p.character?' & specialty':''}</button>` : '') + hideBtn;
   if(pr.type==='submit'){
     if(!p.hand.includes(app.pick)) app.pick = null;
     const n = FW.eventsPerRound(s);
@@ -3764,7 +3800,9 @@ function showReveal(s){
 function showEnd(s){
   if(app.endSound!==s){ app.endSound = s; FW.sound.fx(s.over.kind==='survived'?'win':'lose'); }
   const sc = s.over.scores;
-  const rows = sc.slice().sort((a,b)=>b.total-a.total).map(x=>{ const p=s.players[x.player]; const r=FW.ROLES.find(r=>r.id===p.role); return `<tr class="${x.won?'won':''}"><td>${FW.meeple(colorHex(p),20)} ${esc(p.name)}</td><td>${esc(r.name)}</td><td>${x.parts.upgrades}</td><td>${x.parts.repairs}</td><td>${x.parts.papers}</td><td>${x.parts.spacewalks}</td><td>${x.parts.lost}</td><td>${x.parts.role}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`; }).join('');
+  const rows = sc.slice().sort((a,b)=>b.total-a.total).map(x=>{ const p=s.players[x.player];
+    if(x.gc) return `<tr class="${x.won?'won':''}"><td>${FW.gcToken(colorHex(p),20)} ${esc(p.name)}</td><td>Ground Control</td><td colspan="4"><small>Mission card: funding +${x.parts.funding}, docks +${x.parts.docks}</small></td><td>${x.parts.lost}</td><td>${x.parts.funding+x.parts.docks}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`;
+    const r=FW.ROLES.find(r=>r.id===p.role); return `<tr class="${x.won?'won':''}"><td>${FW.meeple(colorHex(p),20)} ${esc(p.name)}</td><td>${esc(r.name)}</td><td>${x.parts.upgrades}</td><td>${x.parts.repairs}</td><td>${x.parts.papers}</td><td>${x.parts.spacewalks}</td><td>${x.parts.lost}</td><td>${x.parts.role}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`; }).join('');
   modal(`<h2>${s.over.kind==='survived'?'Mission accomplished':'Mission failed'}</h2><p>${esc(s.over.text)}</p>
     <table class="score"><thead><tr><th>Player</th><th>Role</th><th>Upgr.</th><th>Repairs</th><th>Papers</th><th>Walks</th><th>Lost</th><th>Role</th><th>Total</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="fine">Scoring follows the rulebook table and is marked Deferred in the rules draft.</p>
@@ -3776,7 +3814,7 @@ function showSettings(){
   const s = app.s;
   modal(`<h2>Game settings</h2><div class="diffbox"><span>Difficulty</span><b>${FW.DIFFICULTY[s.difficulty].name}</b><small>${FW.DIFFICULTY[s.difficulty].label} This game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} events per round in Phases I / II / III.</small></div>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After the last round of a phase${s.rules.C11?' (round 2 in Phase I)':''}: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${(()=>{const n=s.players.length-(s.gcSeat!=null?1:0), d=FW.PLAYER_EVENTS[n]; return s.rules.C8&&d?` ${d>0?'+':'−'} ${Math.abs(d)} (${n} astronauts)`:'';})()} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After the last round of a phase${s.rules.C11?' (round 2 in Phase I)':''}: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
 }
 // ---------- table chat for online games (Shawna, Dec 16) ----------
 const chatUI = {open:false, seen:0, unread:0, as:null};

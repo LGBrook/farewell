@@ -890,3 +890,5 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .ahwho,.pickwho{display:flex;align-items:center;gap:8px}.ahwho b,.pickwho b{color:var(--pc);font-size:16px}.ahwho small,.pickwho small{color:#B8C6DE}
 .pickwho{border-left:4px solid var(--pc);padding:4px 10px;margin-bottom:4px;background:rgba(255,255,255,.04);border-radius:8px}
 .uface .formula,.uface .ufhead,.uface .upadd{flex-shrink:0}
+
+.pcard.gcseat{background:linear-gradient(180deg,#14233F,#0F1B33)}.mscard{background:#0B1630;border:1px solid #2F4A7A;border-radius:10px;padding:6px 8px;margin:6px 0;font-size:12px}.mscard>b{display:block;color:#FFD66B}.mscard>small{display:block;color:#9FB2D3;margin-bottom:4px}.msrow{display:flex;justify-content:space-between;gap:8px;color:#CFE0FF}.msrow b{color:#fff}.msrow.tot{border-top:1px solid #2F4A7A;margin-top:3px;padding-top:3px}.msrow.tot b{color:#FFD66B}

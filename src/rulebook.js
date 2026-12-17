@@ -10,7 +10,7 @@ function scoreRows(){
   return `<table class="rbt"><tr><th>Points</th>${cats.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${[-1,1,2,3,4].map(p=>`<tr><td><b>${p>0?'+':''}${p}</b></td>${cats.map(c=>`<td>${band(T[c[0]],p)}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 FW.rulebookHTML = function(s){
-  const r = s ? s.rules : {}; const n = s ? s.players.length : 4;
+  const r = s ? s.rules : {}; const n = s ? s.players.length : 4; const gcp = !!(s && s.gcSeat!=null);
   const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
@@ -27,7 +27,7 @@ FW.rulebookHTML = function(s){
   ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases</b>: ${r.C11?'Phase I has 2 rounds and Phases II and III have 3 (8 rounds) [Changed C11]':'3 rounds each (9 rounds)'}. At the same time, each of you chases your own points and a secret role.</p>
    <p>The crew survives together only if the station holds out and Ground Control is funded at the end of every phase. If the crew survives, the player with the most points wins. If the mission fails, everyone loses${alien?' (except a Coward, see Roles)':''}.</p>
    <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>${vign('crew_conflict')}`],
-  ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.</li>
+  ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.${gcp?" With 6 players, the 6th person is the Ground Control player: they take 4 Ground Control tokens and the Mission score card instead, and astronauts take no Ground Control token.":""}</li>
    <li>Health starts at 10. All score markers start at 0.</li>
    <li>Food, Power, O₂ and H₂O start at 20, the top of each track. Funding starts at $0.</li>
    <li>Deal 3 event cards to each player. Lay out 4 upgrade cards face up on Ground Control.</li>
@@ -56,10 +56,16 @@ FW.rulebookHTML = function(s){
    <h4>Points</h4><ul>${['lab','camera','library'].map(room).join('')}</ul>
    <h4>Cards</h4><ul>${['cabin2','cabin4','control'].map(room).join('')}${alien?room('capsule'):''}</ul>
    <h4>Hull breaches</h4><p>Patch an open breach by taking its hatch space and paying: ${[1,2,3,4].map(h=>`<b>${h}</b> ${costText(FW.HOLES[h].cost)} (drains ${FW.HOLES[h].loss} O₂ a round)`).join(', ')}.</p>`],
-  ['gc','Ground Control', `<p>Each player has 1 Ground Control token a round. Each space holds 1 token.</p>
+  ['gc','Ground Control', `<p>${gcp ? 'The Ground Control player places all Ground Control tokens (see below). Astronauts have none.' : 'Each player has 1 Ground Control token a round.'} Each space holds 1 token.</p>
    <ul>${['lobby','food','robot','draw1'].map(room).join('')}
    ${single ? room('load') : `<li><b>Load (5 spots, one per cube color).</b> Take a color: every face-up order card showing that color goes on the rocket. A card showing two colors loads whole.</li>`}
    ${room('launch')}</ul>`],
+  ...(r.C12 ? [['gcplayer','Six players: the Ground Control player', `<p>With 6 players, one person runs Ground Control from Earth instead of flying. The other 5 are astronauts${gcp?'':' (with fewer than 6 players, skip this section)'}.</p>
+   <ul><li><b>Ground Control</b> has 4 Ground Control tokens a round (5 with Surge Staffing), takes turns in the normal clockwise order, and controls the robot when it is free. No astronauts, health, cubes, hand or role.</li>
+   <li><b>Astronauts</b> have no Ground Control token. Ask Ground Control for what you need: orders loaded, a launch, Lobby Congress, the robot.</li>
+   <li>Events that help "the starting player" with Ground Control (Surge Staffing, Innovative Solution) go to Ground Control. Ground Control is never the first player.</li>
+   <li>Ground Control can win only if the crew survives. It scores the public <b>Mission score card</b>, which everyone can see during the game:</li></ul>
+   <table class="rbt"><tr><th>Mission score card</th></tr>${FW.GC_SCORE_CARD.map(([k,t])=>`<tr><td>${esc(t)}</td></tr>`).join('')}</table>`]] : []),
   ['cubes','Getting cubes', `${vign('rocket')}<ol class="rbsteps"><li><b>Order.</b> At the Comm Link, send any cards from your hand to the Orders pile at Ground Control. Orders lie face up; anyone may look.</li>
    <li><b>Load.</b> ${single?'At the Load space, choose which order cards go on the rocket, as many as fit.':'Take a Load spot to put every order showing that color on the rocket.'} The rocket holds 20 cubes. Food tokens from Food Shipment ride along and don't count. ${r.C6?'Orders that don\'t fit wait for the next flight.':'Orders that don\'t fit are discarded.'}</li>
    <li><b>Launch.</b> Take Launch to move the rocket to the launch pad (2). At the end of that round it docks at the Docking Bay (3).</li>

@@ -179,11 +179,11 @@ function setupScreen(){
     <p class="fine">Crew names are placeholders. Prototype • one device, pass-and-play • stand-in art • online and turn-by-turn play come next.</p>
   </div>`;
   let n = 4;
-  const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${c.animal}</small></div>`).join(''); };
+  const crew = () => { $('#crew').innerHTML = FW.COLORS.slice(0,n).map((c,i)=>`<div class="crewrow"><span class="dot" style="background:${c.hex}"></span><input data-name="${i}" value="${c.crew}" aria-label="Player ${i+1} name"><small>${i===5 && ($('[data-rule="C12"]')||{}).checked ? 'Ground Control player' : c.animal}</small></div>`).join(''); };
   crew();
   $$('.count button').forEach(b=>b.onclick=()=>{ n=+b.dataset.n; $$('.count button').forEach(x=>x.classList.toggle('on',x===b)); crew(); });
   const rset = () => { const on = $$('[data-rule]').filter(c=>!c.disabled && c.checked).length, all = $$('[data-rule]').filter(c=>!c.disabled).length; const pr = ($$('input[name=preset]').find(x=>x.checked)||{}).value; $('#ruleset').textContent = `${pr==='original'?'Original rules':'Streamlined rules (recommended)'} · ${on} of ${all} options on. Tap to change.`; };
-  $$('[data-rule]').forEach(c=>c.addEventListener('change', rset)); const srb = $('#setup-rb'); if(srb) srb.onclick = () => showRules();
+  $$('[data-rule]').forEach(c=>c.addEventListener('change', rset)); $$('[data-rule="C12"], input[name=preset]').forEach(c=>c.addEventListener('change', ()=>setTimeout(()=>{ const vals = $$('[data-name]').map(x=>x.value); crew(); vals.forEach((v,i)=>{ const x=$(`[data-name="${i}"]`); if(x) x.value=v; }); }))); const srb = $('#setup-rb'); if(srb) srb.onclick = () => showRules();
   $$('input[name=preset]').forEach(r=>r.onchange=()=>{ setTimeout(rset,0); const orig = r.value==='original' && r.checked; $$('[data-rule]').forEach(c=>{ const def = FW.RULES.find(x=>x.id===c.dataset.rule); if(!def.locked) c.checked = orig ? false : !def.optional; }); });
   $('#start').onclick = () => {
     const rules = {}; $$('[data-rule]').forEach(c=>rules[c.dataset.rule]=c.checked);
@@ -324,6 +324,17 @@ function playerCard(s, p, i, who){
   // the real pieces, as on the board (Shawna, Dec 16): animal meeples, Ground Control token, robot, airlock token
   const col = colorHex(p);
   const toks = r ? `${Array(r.astro).fill(`<span class="tkm" title="Astronaut">${FW.meeple(col,18,p.name)}</span>`).join('')}${Array(r.gc).fill(`<span class="tkm" title="Ground Control token">${FW.gcToken(col,17,p.name)}</span>`).join('')}${Array(r.robot).fill(`<span class="tkm" title="Robot">${FW.robotIcon(20)}</span>`).join('')}${Array(r.air).fill(`<span class="tkm air" title="In the airlock">${FW.meeple(col,16,p.name)}</span>`).join('')}` : '';
+  if(p.gcSeat){   // C12: the Ground Control player (Dec 17) - no health, hand or cubes; public Mission score card
+    const g = FW.gcScore(s); const tot = g.funding + g.docks + g.lost;
+    return `<div class="pcard gcseat ${isTurn?'turn':''}" style="--pc:${col}">
+      <div class="ph1">${FW.gcToken(col,26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>Ground Control • 4 tokens a round${s.robot.holder===i?' • has the robot':''}</small></div>${''}</div>
+      <div class="mscard"><b>Mission score card</b><small>Ground Control wins only if the crew survives.</small>
+        <div class="msrow"><span>Funding over the final goal (+1 per $100M, max 4)</span><b>+${g.funding}</b></div>
+        <div class="msrow"><span>Rockets docked (+1 each)</span><b>+${g.docks}</b></div>
+        <div class="msrow"><span>Astronauts lost (−2 each)</span><b>${g.lost}</b></div>
+        <div class="msrow tot"><span>Score now</span><b>${tot}</b></div></div>
+      ${toks?`<div class="toks" title="Tokens left this round">${toks}</div>`:''}
+    </div>`; }
   const hp = Math.max(0,p.health)/p.maxHealth*100;
   const sub = s.step==='events' ? (i in s.submissions ? '<span class="pill ok">submitted</span>' : (owned&&p.hand.length?'<span class="pill">choosing…</span>':'')) : '';
   return `<div class="pcard ${isTurn?'turn':''} ${owned?'':'out'}" style="--pc:${colorHex(p)}">
@@ -526,7 +537,7 @@ function renderDock(s, pr, who){
   }
   const p = who!=null ? s.players[who] : null;
   const hideBtn = p && p.hand.length ? `<button class="ghost sm" id="b-hidehand">${app.settings.handHidden?'Show cards':'Hide cards'}</button>` : '';
-  const mine = (p ? `<button class="ghost sm" id="b-mine">My role${p.character?' & specialty':''}</button>` : '') + hideBtn;
+  const mine = (p && !p.gcSeat ? `<button class="ghost sm" id="b-mine">My role${p.character?' & specialty':''}</button>` : '') + hideBtn;
   if(pr.type==='submit'){
     if(!p.hand.includes(app.pick)) app.pick = null;
     const n = FW.eventsPerRound(s);
@@ -1057,7 +1068,9 @@ function showReveal(s){
 function showEnd(s){
   if(app.endSound!==s){ app.endSound = s; FW.sound.fx(s.over.kind==='survived'?'win':'lose'); }
   const sc = s.over.scores;
-  const rows = sc.slice().sort((a,b)=>b.total-a.total).map(x=>{ const p=s.players[x.player]; const r=FW.ROLES.find(r=>r.id===p.role); return `<tr class="${x.won?'won':''}"><td>${FW.meeple(colorHex(p),20)} ${esc(p.name)}</td><td>${esc(r.name)}</td><td>${x.parts.upgrades}</td><td>${x.parts.repairs}</td><td>${x.parts.papers}</td><td>${x.parts.spacewalks}</td><td>${x.parts.lost}</td><td>${x.parts.role}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`; }).join('');
+  const rows = sc.slice().sort((a,b)=>b.total-a.total).map(x=>{ const p=s.players[x.player];
+    if(x.gc) return `<tr class="${x.won?'won':''}"><td>${FW.gcToken(colorHex(p),20)} ${esc(p.name)}</td><td>Ground Control</td><td colspan="4"><small>Mission card: funding +${x.parts.funding}, docks +${x.parts.docks}</small></td><td>${x.parts.lost}</td><td>${x.parts.funding+x.parts.docks}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`;
+    const r=FW.ROLES.find(r=>r.id===p.role); return `<tr class="${x.won?'won':''}"><td>${FW.meeple(colorHex(p),20)} ${esc(p.name)}</td><td>${esc(r.name)}</td><td>${x.parts.upgrades}</td><td>${x.parts.repairs}</td><td>${x.parts.papers}</td><td>${x.parts.spacewalks}</td><td>${x.parts.lost}</td><td>${x.parts.role}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`; }).join('');
   modal(`<h2>${s.over.kind==='survived'?'Mission accomplished':'Mission failed'}</h2><p>${esc(s.over.text)}</p>
     <table class="score"><thead><tr><th>Player</th><th>Role</th><th>Upgr.</th><th>Repairs</th><th>Papers</th><th>Walks</th><th>Lost</th><th>Role</th><th>Total</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="fine">Scoring follows the rulebook table and is marked Deferred in the rules draft.</p>
@@ -1069,7 +1082,7 @@ function showSettings(){
   const s = app.s;
   modal(`<h2>Game settings</h2><div class="diffbox"><span>Difficulty</span><b>${FW.DIFFICULTY[s.difficulty].name}</b><small>${FW.DIFFICULTY[s.difficulty].label} This game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} events per round in Phases I / II / III.</small></div>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After the last round of a phase${s.rules.C11?' (round 2 in Phase I)':''}: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${(()=>{const n=s.players.length-(s.gcSeat!=null?1:0), d=FW.PLAYER_EVENTS[n]; return s.rules.C8&&d?` ${d>0?'+':'−'} ${Math.abs(d)} (${n} astronauts)`:'';})()} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After the last round of a phase${s.rules.C11?' (round 2 in Phase I)':''}: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
 }
 // ---------- table chat for online games (Shawna, Dec 16) ----------
 const chatUI = {open:false, seen:0, unread:0, as:null};

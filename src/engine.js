@@ -18,7 +18,8 @@ const sumVals = o => Object.values(o||{}).reduce((a,b)=>a+b,0);
 function log(s, text, kind){ s.log.push({r:`${s.phase}.${s.round}`, text, kind:kind||'info'}); if(s.log.length>400) s.log.shift(); }
 function rule(s, id){ return !!s.rules[id]; }
 function alivePlayers(s){ return s.players.filter(p=>tokensOwned(s,p)>0); }
-function tokensOwned(s,p){ return Math.max(0, 2 + (s.upgrades.includes('staffing')?1:0) - p.dead - p.sentHome); }
+function tokensOwned(s,p){ if(p.gcSeat) return 0;   // C12: the Ground Control player has no crew tokens
+  return Math.max(0, 2 + (s.upgrades.includes('staffing')?1:0) - p.dead - p.sentHome); }
 function pname(s,i){ return s.players[i].name; }
 function clampTrack(v){ return Math.max(0, Math.min(20, v)); }
 function hasCubes(p, cost){ return RES.every(r => (p.res[r]||0) >= (cost[r]||0)); }
@@ -128,8 +129,10 @@ FW.newGame = function(opts){
     hand:[], dead:0, sentHome:0, upgradesBuilt:0, repairs:0, spacewalks:0,
     phaseBonus:0, fluNext:false, round:null
   }));
-  s.players.forEach(p => { for(let k=0;k<3;k++) p.hand.push(drawCard(s)); });
-  s.startPlayer = Math.floor(rnd(s)*s.players.length);
+  // C12 (Dec 17): at 6 players the 6th seat is the Ground Control player
+  if(rules.C12 && s.players.length===6){ s.gcSeat = 5; Object.assign(s.players[5], {gcSeat:true, role:null, character:null, res:{C:0,H:0,O:0,Al:0,Au:0}, R:0, P:0}); s.stats = {docks:0}; }
+  s.players.forEach(p => { if(!p.gcSeat) for(let k=0;k<3;k++) p.hand.push(drawCard(s)); });
+  s.startPlayer = Math.floor(rnd(s)*(s.players.length - (s.gcSeat!=null?1:0)));
   log(s, `New game: ${s.players.length} players, ${d.name} difficulty. ${pname(s,s.startPlayer)} starts.`);
   beginRound(s);
   return s;
@@ -195,8 +198,8 @@ function resolveEvent(s, id){
     case 'squabbles': s.flags.squabbles = true; log(s, `${e.title}: no one may use a space next to another player’s token this round.`, 'bad'); break;
     case 'airlockBroken': s.flags.closed.airlock = true; s.flags.airlockBroken = true; if(s.airlock.length){ log(s, `${e.title}: everyone in the airlock is pulled out and loses that token this round.`, 'bad'); s.airlock = []; } else log(s, `${e.title}: the airlock is closed this round.`, 'bad'); break;
     case 'newUpgrades': { const fresh = s.upgradeDeck.splice(0,4); if(fresh.length){ s.upgradeDeck.push(...s.upgradeRow); s.upgradeRow = fresh; } log(s, `${e.title}: 4 new upgrades are on offer.`, 'good'); break; }
-    case 'surge': s.flags.surgeFor = s.startPlayer; log(s, `${e.title}: ${pname(s,s.startPlayer)} gets an extra Ground Control action this round.`, 'good'); break;
-    case 'innovate': if(activeCards(s).length) s.queue.push({type:'innovate', player:s.startPlayer, why:e.title}); break;
+    case 'surge': s.flags.surgeFor = s.gcSeat!=null ? s.gcSeat : s.startPlayer; log(s, `${e.title}: ${pname(s,s.flags.surgeFor)} gets an extra Ground Control action this round.`, 'good'); break;
+    case 'innovate': if(activeCards(s).length) s.queue.push({type:'innovate', player:s.gcSeat!=null ? s.gcSeat : s.startPlayer, why:e.title}); break;
   }
 }
 function activeCards(s){ return [...s.stacks.o2, ...s.stacks.h2o, ...s.stacks.solar]; }
@@ -230,7 +233,8 @@ function setupActions(s){
       astro += p.phaseBonus + delta;
     }
     astro = Math.max(0, astro);
-    p.round = {astro, gc: owned>0 ? 1 : 0, robot: (s.robot.holder===i && s.robot.ready) ? 1 : 0, air: inAir, placedAny:false};
+    if(p.gcSeat){ p.round = {astro:0, gc:4 + (s.flags.surgeFor===i?1:0), robot:(s.robot.holder===i && s.robot.ready)?1:0, air:0, placedAny:false}; return; }
+    p.round = {astro, gc: owned>0 && s.gcSeat==null ? 1 : 0, robot: (s.robot.holder===i && s.robot.ready) ? 1 : 0, air: inAir, placedAny:false};
     if(s.flags.surgeFor===i && owned>0) p.round.gc++;
     if(p.fluNext && astro>0){ p.round.astro--; p.fluNext=false; occupy(s,'med',i,'astro'); healthChange(s,i,3); log(s, `${p.name} spends a token in the Medical Center with space flu (+3 health).`); }
   });
@@ -867,7 +871,7 @@ function reset(s){
   const pos0 = s.rocket.pos;
   // rocket
   if(!s.flags.rocketStuck){
-    if(s.rocket.pos===2 && (rocketLoad(s)>0 || s.rocket.food)){ s.rocket.pos = 3; log(s, `The rocket docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.`, 'good'); }
+    if(s.rocket.pos===2 && (rocketLoad(s)>0 || s.rocket.food)){ s.rocket.pos = 3; if(s.stats) s.stats.docks++; log(s, `The rocket docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.`, 'good'); }
   } else log(s, 'Rocket malfunction: the rocket stays put.', 'bad');
   cstep(s, {k:'rocket', g:'rocket', title:'Rocket', text: s.flags.rocketStuck ? 'Rocket malfunction: the rocket stays put.' : s.rocket.pos!==pos0 ? (s.rocket.pos===3 ? `The rocket launches and docks at the Docking Bay with ${rocketLoad(s)} cubes${s.rocket.food?` and ${s.rocket.food} food`:''}.` : 'The rocket moves.') : (s.rocket.pos===1 ? 'No orders to fly: the rocket waits at the VAB.' : s.rocket.pos===3 ? 'The rocket stays docked at the Docking Bay.' : 'The rocket waits on the launch pad.')});
   // robot becomes ready at end of the round it was taken
@@ -875,7 +879,7 @@ function reset(s){
   // tokens come back (airlock and brig stay)
   s.board = {};
   s.players.forEach(p=>p.round=null);
-  s.startPlayer = (s.startPlayer+1) % s.players.length;
+  s.startPlayer = (s.startPlayer+1) % s.players.length; if(s.startPlayer===s.gcSeat) s.startPlayer = (s.startPlayer+1) % s.players.length;
   cstep(s, {k:'tokens', g:'tokens', title:'Tokens come home', text:`Every token returns (Airlock and Brig stay). ${s.players[s.startPlayer].name} is the new first player.`});
   s.round++;
   if(s.round>FW.roundsIn(s)) phaseEnd(s); else beginRound(s);
@@ -906,7 +910,7 @@ function finishPhaseEnd(s){
   beginRound(s);
 }
 function gameOver(s, kind, text){
-  s.over = {kind, text, scores: FW.score(s)};
+  s.over = {kind, text}; s.over.scores = FW.score(s);   // kind first, so the winner is marked
   s.step = 'over';
   log(s, text, kind==='survived'?'good':'bad');
 }
@@ -917,6 +921,7 @@ FW.score = function(s){
   const sentHomeAll = s.players.reduce((a,p)=>a+p.sentHome,0);
   const finalGoal = goal(s,3);
   return s.players.map((p,i)=>{
+    if(p.gcSeat){ const parts = FW.gcScore(s); return {player:i, parts, total:Object.values(parts).reduce((a,b)=>a+b,0), won:false, gc:true}; }
     const t = FW.SCORE_TABLE;
     const parts = {
       upgrades: tier(t.upgrades, p.upgradesBuilt), repairs: tier(t.repairs, p.repairs),
@@ -937,10 +942,21 @@ FW.score = function(s){
     if(s.over && s.over.kind==='funding') won = p.role==='coward';
     return {player:i, parts, total, won};
   }).map((x,_,all)=>{
+    // Ground Control (C12) can only win when the crew survives, like everyone else here
     if(s.over && s.over.kind==='survived'){ const best=Math.max(...all.map(y=>y.total)); x.won = x.total===best; }
     return x;
   });
 };
 
+// C12 Ground Control player's public Mission score card (Shawna, Dec 17). Kept separate so it is easy to swap.
+FW.GC_SCORE_CARD = [
+  ['funding', '+1 per $100M over the final funding goal (at most 4)'],
+  ['docks', '+1 per rocket that docks at the Docking Bay'],
+  ['lost', '−2 per astronaut lost (dead or sent home, any player)'],
+];
+FW.gcScore = function(s){
+  const lost = s.players.reduce((a,p)=>a + (p.gcSeat?0:p.dead + p.sentHome), 0);
+  return {funding: Math.max(0, Math.min(4, s.funding - goal(s,3))), docks: (s.stats&&s.stats.docks)||0, lost: -2*lost};
+};
 FW.helpers = {canGive, UNLOAD_PICK, ev, upg, upgradeCost, capacity, rocketLoad, tokensOwned, slotsFor, occupants, goal, zone, trackLoss, TRACK_NAME, gcSpaces, STATION, NEIGHBORS, fixCost, hasCubes, activeCards, sumVals};
 })();

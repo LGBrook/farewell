@@ -10,7 +10,7 @@ const NP = (process.argv[3]||'3,4,5,6').split(',').map(Number);
 const DIFF = (process.argv[4]||'easy,normal,hard').split(',');
 const preset = process.argv[5]||'streamlined';
 const which = process.argv[6]||'smart';
-const RULES = preset==='original' ? {} : {C2:true, C4:true, C5:true, C6:true, C8:!process.env.NOC8};
+const RULES = preset==='original' ? {} : Object.assign({C2:true, C4:true, C5:true, C6:true, C8:!process.env.NOC8}, ...(process.env.EXTRA||'').split(',').filter(Boolean).map(k=>({[k]:true})));
 const bot = which==='weak' ? globalThis.FWBOT.botMove : globalThis.FWBOT2.botMove;
 
 const PEX = {}; (process.env.PEXTRA||'').split(',').filter(Boolean).forEach(x=>{ const [a,b]=x.split(':'); PEX[a]=+b; });
