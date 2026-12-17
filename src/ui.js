@@ -308,13 +308,37 @@ function gameShell(){
     <div id="dock"></div></div>`;
 }
 // phases and rounds tracker: GC main screen, and also across the top of the window (Shawna, Dec 16)
+// Funding track D (Shawna, Dec 17; design FundingTrackD.dc.html): cells in dollars, gold goals, one circle per round
+// under the track so each phase's LAST round sits right under its goal; phase brackets with events per round.
+const PH_COL = ['#4FC1B5','#F2B33D','#E07BA8'];
+function fundTrack(s, compact){
+  const MAXV = 15, goals = FW.goals(s), cw = compact?34:62, gap = compact?2:4, ch = compact?16:30, cr = compact?14:24;
+  const cx = v => (v-1)*(cw+gap), W = MAXV*(cw+gap)-gap, y = compact?7:10;
+  const money = v => v<10 ? `$${v*100}M` : `$${(v/10).toFixed(1).replace('.0','')}B${v===MAXV?'+':''}`;
+  const f = Math.min(MAXV, s.funding);
+  let o = '';
+  for(let v=1; v<=MAXV; v++){ const gi = goals.indexOf(v);
+    o += `<span class="fdc ${gi>=0?'goal':''} ${f===v?'on':''}" style="left:${cx(v)}px;top:${y}px;width:${cw}px;height:${ch}px" title="${money(v)}${gi>=0?` · Phase ${['I','II','III'][gi]} goal`:''}">${money(v)}</span>`; }
+  const mk = compact?9:16;
+  o += `<span class="fdmark" title="Crew funding: ${FW.money(s.funding)}" style="left:${(f>0?cx(f)+cw/2:-mk/2-3)-mk/2}px;top:${y-mk*0.75}px;width:${mk}px;height:${mk}px"></span>`;
+  let n = 0;
+  [1,2,3].forEach(p=>{ const g = goals[p-1], R = FW.roundsIn(s,p), c = PH_COL[p-1];
+    for(let i=1;i<=R;i++){ n++; const v = g-(R-i), cur = s.phase===p && s.round===i && !s.over, done = p<s.phase || (p===s.phase && i<s.round) || s.over;
+      o += `<span class="fdr ${cur?'cur':''} ${done?'done':''}" title="Phase ${['I','II','III'][p-1]}, round ${i}${i===R?' (goal checked after this round)':''}" style="left:${cx(v)+cw/2-cr/2}px;top:${y+ch+(compact?4:6)}px;width:${cr}px;height:${cr}px;--pc:${c}">${n}</span>`; }
+    o += `<span class="fdt" style="left:${cx(g)+cw/2-1}px;top:${y+ch}px;height:${compact?4:6}px;background:${c}"></span>`;
+    if(!compact){ const L = cx(p===1?1:goals[p-2]+1), Rr = cx(g)+cw;
+      o += `<span class="fdb ${s.phase===p?'cur':''}" style="left:${L}px;top:${y+ch+34}px;width:${Rr-L}px;--pc:${c}"><b>Phase ${['I','II','III'][p-1]}</b><span class="evchip" title="${FW.eventsPerRound(s,p)} event cards revealed each round"><svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true"><rect x="0.75" y="0.75" width="7.5" height="10.5" rx="1.5" fill="#F2A0B6" stroke="#fff" stroke-width="1"/></svg>${FW.eventsPerRound(s,p)}</span></span>`; }
+  });
+  if(!compact && goals[2] < MAXV){ const L = cx(goals[2]+1), Rr = cx(MAXV)+cw; o += `<span class="fdb extra" style="left:${L}px;top:${y+ch+34}px;width:${Rr-L}px">Extra funding</span>`; }
+  return `<div class="fdtrack ${compact?'mini':''}" style="width:${W}px;height:${compact? y+ch+4+cr+1 : y+ch+34+26}px">${o}</div>`;
+}
 function phaseTrack(s){
   const G = FW.GC7 || {icons:{}}; const goals = FW.goals(s); const evN = p => FW.eventsPerRound(s, p);
   return [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${Array.from({length:FW.roundsIn(s,p)},(_,k)=>k+1).map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span><span class="gl">goal <em>${FW.money(goals[p-1])}</em></span><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
 }
 function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
-  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(FW.roundsIn(s),s.round)}">${phaseTrack(s)}</span><span class="st">${step}</span></div>
+  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(FW.roundsIn(s),s.round)} · funding ${FW.money(s.funding)}">${fundTrack(s, true)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
    ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}${FW.net.on&&FW.net.mySeats.length&&FW.PUSH&&FW.PUSH.worker?`<button class="ghost sm" id="b-alerts" title="Get a notification when it’s your turn">${s.pushEp&&FW.net.mySeats.every(i=>s.pushEp[i])&&(()=>{ try{ return localStorage.getItem('fw-alerts'); }catch(e){ return null; } })()?'Alerts on':'Turn alerts'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
@@ -411,8 +435,8 @@ function gcPanel(s){
       <div class="screen2" style="left:50px;top:104px;width:240px"><span class="slabel">LOBBY</span>
         <div class="lob"><span class="ltray">${G.icons.flask16||''}<b>${s.gcSupply.R}</b>${G.icons.star16||''}<b>${s.gcSupply.P}</b></span><small>Lobby tray: Research and Publicity from the Comm Link wait here.</small></div></div>
       <div class="screen2 mainscr" style="left:306px;top:104px;width:1044px"><span class="slabel">MAIN SCREEN</span>
-        <div class="fhead2">${G.icons.coin||''}<span>FUNDING ($100M) · PHASES AND ROUNDS</span><b>Crew has ${FW.money(s.funding)}</b></div>
-        <div class="fund2">${cells}</div><div class="phs2">${ph}</div></div>
+        <div class="fhead2">${G.icons.coin||''}<span>FUNDING · ROUNDS · EVENTS PER ROUND</span><b>Crew has ${FW.money(s.funding)}</b></div>
+        ${fundTrack(s)}</div>
       ${main.map(tile).join('')}
       <button class="gcs tray7" id="b-orders" style="left:50px;top:486px;width:300px;height:190px"><span class="thead">${G.icons.inbox||''}<b>Orders</b></span>
         <span class="orow"><span class="oslot2" style="width:${CW}px;height:${CHH}px">${s.orders.length ? s.orders.slice(-3).map((id,k,a)=>`<span class="ocard" style="left:${k*5}px;top:${k*4}px">${FW.eventCard(id)}</span>`).join('') + `<b class="ocount">${s.orders.length}</b>` : '<small>ORDERS</small>'}</span><small>${s.orders.length} card${s.orders.length===1?'':'s'} from the Comm Link, laid face up so everyone sees what is ordered. Tap to look.</small></span></button>
