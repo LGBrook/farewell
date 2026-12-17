@@ -47,9 +47,14 @@ function meeple(color, size=22, label='', animal){
   meepleDefs();
   return `<svg class="meeple" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(label)}"><path d="${d}" fill="#000" fill-opacity="0.4" stroke="#000" stroke-opacity="0.4" stroke-width="3" stroke-linejoin="round"/><path d="${d}" fill="${color}"/><g clip-path="url(#mc-${a})"><use href="#mgrain"/></g></svg>`;
 }
-// Ground Control token: the player's meeple on a small console disc.
+// Ground Control token (Shawna's pick Dec 17, design gfx_gcmeeple.py option A): a wooden headset on a stand, player colour,
+// same grain as the meeples. At 6 players the Ground Control player's tokens are silver (ui.js gcHex).
+const GCH = c => `<path d="M26 100 L30 90 L70 90 L74 100 Z" fill="${c}"/><rect x="45" y="34" width="10" height="58" fill="${c}"/><path d="M24 52 A26 26 0 0 1 76 52" fill="none" stroke="${c}" stroke-width="10"/><rect x="14" y="46" width="20" height="32" rx="8" fill="${c}"/><rect x="66" y="46" width="20" height="32" rx="8" fill="${c}"/><path d="M24 74 Q26 90 40 88" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`;
+let gchDefs = false;
 function gcToken(color, size=22, label=''){
-  return `<span class="gctok" style="--pc:${color};width:${size}px;height:${size}px" title="${esc(label)}">${meeple(color, Math.round(size*0.72), label)}</span>`;
+  meepleDefs();
+  if(!gchDefs && typeof document!=='undefined'){ gchDefs = true; const d = document.createElementNS('http://www.w3.org/2000/svg','svg'); d.setAttribute('width','0'); d.setAttribute('height','0'); d.setAttribute('aria-hidden','true'); d.style.position='absolute'; d.innerHTML = `<defs><mask id="gch-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">${GCH('#fff')}</mask></defs>`; document.body.appendChild(d); }
+  return `<span class="gctok" style="--pc:${color};width:${size}px;height:${size}px" title="${esc(label||'Ground Control token')}"><svg width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(label||'Ground Control token')}"><g transform="translate(1.5 1.5)" opacity="0.45">${GCH('#000')}</g>${GCH(color)}<g mask="url(#gch-mask)"><use href="#mgrain"/></g></svg></span>`;
 }
 FW.gcToken = gcToken;
 FW.meeple = meeple;

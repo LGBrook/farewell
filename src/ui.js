@@ -342,16 +342,17 @@ function topbar(s, pr){
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
    ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}${FW.net.on&&FW.net.mySeats.length&&FW.PUSH&&FW.PUSH.worker?`<button class="ghost sm" id="b-alerts" title="Get a notification when it’s your turn">${s.pushEp&&FW.net.mySeats.every(i=>s.pushEp[i])&&(()=>{ try{ return localStorage.getItem('fw-alerts'); }catch(e){ return null; } })()?'Alerts on':'Turn alerts'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
+const gcHex = p => p && p.gcSeat ? '#AEB4BD' : colorHex(p);   // 6th-player Ground Control tokens are silver
 function playerCard(s, p, i, who){
   const owned = H.tokensOwned(s,p); const r = p.round;
   const isTurn = (s.step==='actions' && s.turn===i) || (FW.prompt(s).player===i);
   // the real pieces, as on the board (Shawna, Dec 16): animal meeples, Ground Control token, robot, airlock token
   const col = colorHex(p);
-  const toks = r ? `${Array(r.astro).fill(`<span class="tkm" title="Astronaut">${FW.meeple(col,18,p.name)}</span>`).join('')}${Array(r.gc).fill(`<span class="tkm" title="Ground Control token">${FW.gcToken(col,17,p.name)}</span>`).join('')}${Array(r.robot).fill(`<span class="tkm" title="Robot">${FW.robotIcon(20)}</span>`).join('')}${Array(r.air).fill(`<span class="tkm air" title="In the airlock">${FW.meeple(col,16,p.name)}</span>`).join('')}` : '';
+  const toks = r ? `${Array(r.astro).fill(`<span class="tkm" title="Astronaut">${FW.meeple(col,18,p.name)}</span>`).join('')}${Array(r.gc).fill(`<span class="tkm" title="Ground Control token">${FW.gcToken(gcHex(p),17,p.name)}</span>`).join('')}${Array(r.robot).fill(`<span class="tkm" title="Robot">${FW.robotIcon(20)}</span>`).join('')}${Array(r.air).fill(`<span class="tkm air" title="In the airlock">${FW.meeple(col,16,p.name)}</span>`).join('')}` : '';
   if(p.gcSeat){   // C12: the Ground Control player (Dec 17) - no health, hand or cubes; public Mission score card
     const g = FW.gcScore(s); const tot = g.funding + g.docks + g.lost;
     return `<div class="pcard gcseat ${isTurn?'turn':''}" style="--pc:${col}">
-      <div class="ph1">${FW.gcToken(col,26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>Ground Control • 4 tokens a round${s.robot.holder===i?' • has the robot':''}</small></div>${''}</div>
+      <div class="ph1">${FW.gcToken(gcHex(p),26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>Ground Control • 4 tokens a round${s.robot.holder===i?' • has the robot':''}</small></div>${''}</div>
       <div class="mscard"><b>Mission score card</b><small>Ground Control wins only if the crew survives.</small>
         <div class="msrow"><span>Funding over the final goal (+1 per $100M, max 4)</span><b>+${g.funding}</b></div>
         <div class="msrow"><span>Rockets docked (+1 each)</span><b>+${g.docks}</b></div>
@@ -391,7 +392,7 @@ function scoreTracks(p){
 function gcPanel(s){
   // Ground Control console chosen in design (GCConsole2): a 1400x820 flight control room seen from above, scaled like the board.
   const G = FW.GC7 || {spaces:{}, icons:{}, cubes:{}}; const spaces = H.gcSpaces(s);
-  const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(colorHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
+  const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(gcHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
   const closed = sp => s.flags.closed && s.flags.closed[sp];
   // upgrades with no station room lie on the Ground Control space they improve (Shawna, Dec 16)
   const gcUp = (id, txt) => s.upgrades.includes(id) ? `<span class="gcupg" data-upgrade="${id}">${(FW.BOARD7||{}).up||''}<b>${esc(H.upg(id).name)}</b><small>${txt}</small></span>` : '';
@@ -442,7 +443,7 @@ function gcPanel(s){
   return `<div class="gc7">${zoomCtl('gc')}
     <div id="gcwrap"><div id="gcsizer"><div class="gcstage">
       ${G.floor||''}
-      <div class="gchdr"><h3>GROUND CONTROL</h3><small>Flight control room, seen from above · each player has 1 Ground Control token per round</small></div>
+      <div class="gchdr"><h3>GROUND CONTROL</h3><small>Flight control room, seen from above · ${s.gcSeat!=null?`${esc(s.players[s.gcSeat].name)} runs Ground Control with 4 tokens a round`:"each player has 1 Ground Control token per round"}</small></div>
       <div class="screen2" style="left:50px;top:104px;width:240px"><span class="slabel">LOBBY</span>
         <div class="lob"><span class="ltray">${G.icons.flask16||''}<b>${s.gcSupply.R}</b>${G.icons.star16||''}<b>${s.gcSupply.P}</b></span><small>Lobby tray: Research and Publicity from the Comm Link wait here.</small></div></div>
       <div class="screen2 mainscr" style="left:306px;top:104px;width:1044px"><span class="slabel">MAIN SCREEN</span>
@@ -586,7 +587,7 @@ function renderDock(s, pr, who){
     const kinds = [['astro','Astronauts',r.astro,u.astro],['gc','Ground Control',r.gc,u.gc],['robot','Robot',r.robot,u.robot],['air','In the Airlock',r.air,0]].filter(k=>k[2]+k[3]>0);
     const live = kinds.filter(k=>k[2]>0).map(k=>k[0]);
     if(!app.token || !live.includes(app.token)) app.token = live[0]||null;
-    const icon = (k, on) => k==='gc' ? FW.gcToken(col, 20, p.name) : k==='robot' ? FW.robotIcon(22) : k==='air' ? `<span class="airtok">${FW.meeple(col,18,p.name)}</span>` : FW.meeple(col, 20, p.name);
+    const icon = (k, on) => k==='gc' ? FW.gcToken(gcHex(p), 20, p.name) : k==='robot' ? FW.robotIcon(22) : k==='air' ? `<span class="airtok">${FW.meeple(col,18,p.name)}</span>` : FW.meeple(col, 20, p.name);
     const groups = kinds.map(([k,lab,left,used])=>`<button class="tokgrp ${app.token===k?'on':''} ${left?'':'spent'}" data-tok="${k}" ${left?'':'disabled'} title="${lab}: ${left} left${used?`, ${used} used`:''}">
       <span class="tkicons">${Array.from({length:left},()=>`<span class="tki">${icon(k)}</span>`).join('')}${Array.from({length:used},()=>`<span class="tki used">${icon(k)}</span>`).join('')}</span><small>${lab} · ${left} left</small></button>`).join('');
     d.innerHTML = `<div class="dock-head"><b style="color:${col}">${esc(p.name)}’s turn</b><small>Pick a token, then tap a glowing space. Hover a dark space to see why it is closed.</small>${mine}</div>
@@ -1104,7 +1105,7 @@ function showEnd(s){
   if(app.endSound!==s){ app.endSound = s; FW.sound.fx(s.over.kind==='survived'?'win':'lose'); }
   const sc = s.over.scores;
   const rows = sc.slice().sort((a,b)=>b.total-a.total).map(x=>{ const p=s.players[x.player];
-    if(x.gc) return `<tr class="${x.won?'won':''}"><td>${FW.gcToken(colorHex(p),20)} ${esc(p.name)}</td><td>Ground Control</td><td colspan="4"><small>Mission card: funding +${x.parts.funding}, docks +${x.parts.docks}</small></td><td>${x.parts.lost}</td><td>${x.parts.funding+x.parts.docks}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`;
+    if(x.gc) return `<tr class="${x.won?'won':''}"><td>${FW.gcToken(gcHex(p),20)} ${esc(p.name)}</td><td>Ground Control</td><td colspan="4"><small>Mission card: funding +${x.parts.funding}, docks +${x.parts.docks}</small></td><td>${x.parts.lost}</td><td>${x.parts.funding+x.parts.docks}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`;
     const r=FW.ROLES.find(r=>r.id===p.role); return `<tr class="${x.won?'won':''}"><td>${FW.meeple(colorHex(p),20)} ${esc(p.name)}</td><td>${esc(r.name)}</td><td>${x.parts.upgrades}</td><td>${x.parts.repairs}</td><td>${x.parts.papers}</td><td>${x.parts.spacewalks}</td><td>${x.parts.lost}</td><td>${x.parts.role}</td><td><b>${x.total}</b></td><td>${x.won?'★ Winner':''}</td></tr>`; }).join('');
   modal(`<h2>${s.over.kind==='survived'?'Mission accomplished':'Mission failed'}</h2><p>${esc(s.over.text)}</p>
     <table class="score"><thead><tr><th>Player</th><th>Role</th><th>Upgr.</th><th>Repairs</th><th>Papers</th><th>Walks</th><th>Lost</th><th>Role</th><th>Total</th><th></th></tr></thead><tbody>${rows}</tbody></table>

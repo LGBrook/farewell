@@ -529,8 +529,9 @@ ol.help li{margin:6px 0;line-height:1.4}
 /* ===== online build (Dec 15): meeples, GC load/launch, dock tokens, reasons, zoom, minimize, wallets ===== */
 .gcstage{height:840px}
 .meeple{display:inline-block;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
-.gctok{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2B3F63,#0B1220);border:2px solid var(--pc);box-sizing:border-box}
-.gcs.g7 .spot .gctok,.lspot .gctok{border-width:1.5px}
+.gctok{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.gctok svg{display:block;overflow:visible}
+
 .gcstage .loadtile{position:absolute;display:block;padding:0;border-radius:12px;background:#13213B;border:1px solid var(--line);overflow:hidden}
 .loadtile .gin{display:flex;flex-direction:column;gap:8px;padding:9px 11px}
 .loadtile .thead,.gcs.g7 .thead{display:flex;align-items:center;gap:7px}
@@ -931,3 +932,4 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .b3t b{font-size:15px;color:#FFD66B}
 .b3t small{font-size:9.5px;color:#8FA1BF;font-weight:500}
 .pill.pts{background:#3A2F10;color:#FFD66B;margin-left:4px}
+.spot .gctok,.lspot .gctok{background:#0B1220;border-radius:50%;padding:2px}
