@@ -362,7 +362,7 @@ function playerCard(s, p, i, who){
   const hp = Math.max(0,p.health)/p.maxHealth*100;
   const sub = s.step==='events' ? (i in s.submissions ? '<span class="pill ok">submitted</span>' : (owned&&p.hand.length?'<span class="pill">choosing…</span>':'')) : '';
   return `<div class="pcard ${isTurn?'turn':''} ${owned?'':'out'}" style="--pc:${colorHex(p)}">
-    <div class="ph1">${FW.meeple(colorHex(p),26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>${animal(p)} • ${FW.COLORS.find(c=>c.id===p.color).name} crew${p.character?` • ${esc(FW.CHARACTERS.find(c=>c.id===p.character).name)}`:''}</small></div>${sub}${i===s.startPlayer?'<span class="pill sp" title="Starting player">1st</span>':''}</div>
+    <div class="ph1">${FW.meeple(colorHex(p),26,p.name)}<div class="pn"><b>${esc(p.name)}</b><small>${animal(p)} • ${FW.COLORS.find(c=>c.id===p.color).name} crew${p.character?` • ${esc(FW.CHARACTERS.find(c=>c.id===p.character).name)}`:''}</small></div>${sub}${i===s.startPlayer?'<span class="pill sp" title="Starting player">1st</span>':''}<span class="pill pts" title="Points so far (role bonus is added at the end)">★ ${runningScore(p)}</span></div>
     <div class="hp"><div class="hpbar" style="width:${hp}%;background:${p.health<=1?'#E5484D':p.health<=4?'#F6B27A':'#2BB3A8'}"></div><span>Health ${p.health}/${p.maxHealth}</span></div>
     <div class="res">${RES.map(x=>`<span class="rc">${FW.cube(x,18)}${p.res[x]}</span>`).join('')}<span class="rc">${FW.tokenIcon('R',16)}${p.R}</span><span class="rc">${FW.tokenIcon('P',16)}${p.P}</span></div>
     <div class="meta"><span title="Tokens: ${owned} on the crew">Crew ${owned}${p.dead?` • ${p.dead} dead`:''}${p.sentHome?` • ${p.sentHome} home`:''}</span><span>Hand ${p.hand.length}</span></div>
@@ -370,12 +370,23 @@ function playerCard(s, p, i, who){
     ${toks?`<div class="toks" title="Tokens left this round">${toks}</div>`:''}
   </div>`;
 }
-// Player board (PlayerB crew ID card): four score tracks with the rulebook point bands printed under them.
-const TRK = [['Upgrades','upgradesBuilt',[-1,1,2,3,4]],['Repairs','repairs',[-1,1,1,2,3,3,4]],['Papers','papers',[-1,-1,-1,1,2,2,3,3,3,4]],['Spacewalks','spacewalks',[-1,1,1,2,2,3,4]]];
-const PTC = {'-1':'#7A2E35',1:'#4A4E57',2:'#6B5E3A',3:'#8C7426',4:'#B8901E'};
+// Points counter B3 (Shawna's pick, Dec 17; design ScoreTiersB3.dc.html): one row per category, five tier columns
+// aligned across rows (-1 .. +4, crew-card colours), one box per count, player's marker on the current count.
+const PTC = {'-1':'#7A2E35',1:'#4A4E57',2:'#6B5E3A',3:'#8C7426',4:'#B8901E'}, TIERS = [-1,1,2,3,4];
+const SCAT = [['Upgrades','upgrades','upgradesBuilt'],['Repairs','repairs','repairs'],['Papers','papers','papers'],['Spacewalks','spacewalks','spacewalks']];
+function tierOf(tab, v){ for(const [min,pt] of tab) if(v>=min) return pt; return tab[tab.length-1][1]; }
+function tierCounts(tab){ const top = tab[0][0], m = {}; TIERS.forEach(x=>m[x]=[]); for(let v=0; v<=top; v++) m[tierOf(tab,v)].push(v===top?v+'+':String(v)); return m; }
+function runningScore(p){ const T = FW.SCORE_TABLE; return SCAT.reduce((a,[,k,f])=>a+tierOf(T[k], p[f]||0), 0) - 2*((p.dead||0)+(p.sentHome||0)); }
 function scoreTracks(p){
-  return `<div class="strk">${TRK.map(([nm,key,pts])=>{ const v = Math.min(p[key]||0, pts.length-1);
-    return `<div class="srow" title="${nm}: ${p[key]||0} (${pts[v]<0?'−1':'+'+pts[v]} point${Math.abs(pts[v])===1?'':'s'})"><span class="sn">${nm}</span><span class="scells">${pts.map((pt,k)=>`<i class="${k===v?'on':''}" style="--b:${PTC[pt]}">${k===pts.length-1?k+'+':k}</i>`).join('')}</span><b class="spts">${pts[v]<0?'−1':'+'+pts[v]}</b></div>`; }).join('')}</div>`;
+  const T = FW.SCORE_TABLE, C = SCAT.map(([,k])=>tierCounts(T[k])), col = colorHex(p);
+  const fl = x => Math.max(1.6, ...C.map(m=>m[x].length));
+  const grid = `grid-template-columns:auto ${TIERS.map(x=>fl(x)+'fr').join(' ')}`;
+  const lab = x => x<0 ? '−1' : '+'+x;
+  const head = `<span></span>${TIERS.map(x=>`<span class="b3h" style="background:${PTC[x]}">${lab(x)} pt</span>`).join('')}`;
+  const rows = SCAT.map(([nm,k,f],ci)=>{ const v = p[f]||0, top = T[k][0][0], cur = v>=top ? top+'+' : String(v);
+    return `<span class="b3n" title="${nm}: ${v} (${lab(tierOf(T[k],v))} point${Math.abs(tierOf(T[k],v))===1?'':'s'})">${nm}</span>` + TIERS.map(x=>`<span class="b3c" style="background:${PTC[x]}">${C[ci][x].map(c=>`<i class="${c===cur?'on':''}">${c}${c===cur?`<b class="b3m" style="background:${col}"></b>`:''}</i>`).join('')}</span>`).join(''); }).join('');
+  const lost = (p.dead||0)+(p.sentHome||0);
+  return `<div class="b3"><div class="b3g" style="${grid}">${head}${rows}</div><div class="b3t">Total <b>${runningScore(p)}</b><small>${lost?`incl. −${2*lost} lost · `:''}+ role at the end</small></div></div>`;
 }
 function gcPanel(s){
   // Ground Control console chosen in design (GCConsole2): a 1400x820 flight control room seen from above, scaled like the board.

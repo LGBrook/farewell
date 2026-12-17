@@ -917,3 +917,17 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .screen2.mainscr{height:160px;padding-top:8px}
 .mainscr .fdtrack{margin-top:2px}
 .gcstage .screen2{height:160px}
+
+/* Points counter B3 (Dec 17) */
+.b3{margin-top:4px}
+.b3g{display:grid;gap:3px 3px;align-items:stretch}
+.b3h{border-radius:5px;color:#fff;font-weight:700;font-size:9.5px;text-align:center;padding:2px 0;white-space:nowrap}
+.b3n{font-size:10px;font-weight:700;color:#DCE4F2;display:flex;align-items:center;padding-right:4px}
+.b3c{display:flex;gap:2px;padding:2px;border-radius:5px}
+.b3c i{flex:1;min-width:0;height:17px;border-radius:3px;background:rgba(10,20,38,.45);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;font-weight:700;color:#fff;position:relative}
+.b3c i.on{box-shadow:0 0 0 1.5px #fff}
+.b3m{position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:2px;box-shadow:0 0 0 1px #0A1426}
+.b3t{display:flex;align-items:baseline;gap:6px;justify-content:flex-end;margin-top:5px;margin-left:auto;width:max-content;padding:2px 10px;border:2px solid #FFD66B;border-radius:8px;font-size:10.5px;font-weight:700;color:#fff}
+.b3t b{font-size:15px;color:#FFD66B}
+.b3t small{font-size:9.5px;color:#8FA1BF;font-weight:500}
+.pill.pts{background:#3A2F10;color:#FFD66B;margin-left:4px}
