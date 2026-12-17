@@ -902,7 +902,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .pcard.gcseat{background:linear-gradient(180deg,#14233F,#0F1B33)}.mscard{background:#0B1630;border:1px solid #2F4A7A;border-radius:10px;padding:6px 8px;margin:6px 0;font-size:12px}.mscard>b{display:block;color:#FFD66B}.mscard>small{display:block;color:#9FB2D3;margin-bottom:4px}.msrow{display:flex;justify-content:space-between;gap:8px;color:#CFE0FF}.msrow b{color:#fff}.msrow.tot{border-top:1px solid #2F4A7A;margin-top:3px;padding-top:3px}.msrow.tot b{color:#FFD66B}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:41 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:47 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.PUSH = {"worker": "https://farewell-alerts.lgbolingbroke.workers.dev/", "vapid": "BAQooJ-ie-NUjJkg1R-H4UX4lpLEFwaMxYnQaAHgYym6Ug0j7sHwLLm9V7Isj2QQUN54xMkXFZ74MMUihS8Vw68"};
 ;
@@ -2646,7 +2646,7 @@ function scoreRows(){
   return `<table class="rbt"><tr><th>Points</th>${cats.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${[-1,1,2,3,4].map(p=>`<tr><td><b>${p>0?'+':''}${p}</b></td>${cats.map(c=>`<td>${band(T[c[0]],p)}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 FW.rulebookHTML = function(s){
-  const r = s ? s.rules : {}; const n = s ? s.players.length : 4; const gcp = !!(s && s.gcSeat!=null);
+  const r = s ? s.rules : Object.fromEntries(FW.RULES.map(x=>[x.id, !!(x.locked || !x.optional)])); const n = s ? s.players.length : 4; const gcp = !!(s && s.gcSeat!=null);   // no game yet = the Streamlined defaults
   const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;

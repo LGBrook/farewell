@@ -10,7 +10,7 @@ function scoreRows(){
   return `<table class="rbt"><tr><th>Points</th>${cats.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${[-1,1,2,3,4].map(p=>`<tr><td><b>${p>0?'+':''}${p}</b></td>${cats.map(c=>`<td>${band(T[c[0]],p)}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 FW.rulebookHTML = function(s){
-  const r = s ? s.rules : {}; const n = s ? s.players.length : 4; const gcp = !!(s && s.gcSeat!=null);
+  const r = s ? s.rules : Object.fromEntries(FW.RULES.map(x=>[x.id, !!(x.locked || !x.optional)])); const n = s ? s.players.length : 4; const gcp = !!(s && s.gcSeat!=null);   // no game yet = the Streamlined defaults
   const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
