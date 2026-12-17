@@ -85,7 +85,8 @@ FW.RULES = [
  {id:'C5', name:'4-step round', desc:'Events, Actions, Upkeep, Reset. Upkeep sweeps the tracks left to right.'},
  {id:'C6', name:'Overflow waits', desc:'Order cards that do not fit on the rocket wait for the next flight instead of being discarded.'},
  {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true},
- {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'}
+ {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'},
+ {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'}
 ];
 // C8: events per round added for the player count (printed on the setup card)
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};

@@ -899,7 +899,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .pickwho{border-left:4px solid var(--pc);padding:4px 10px;margin-bottom:4px;background:rgba(255,255,255,.04);border-radius:8px}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-16 23:48 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:15 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.PUSH = {"worker": "", "vapid": "BAQooJ-ie-NUjJkg1R-H4UX4lpLEFwaMxYnQaAHgYym6Ug0j7sHwLLm9V7Isj2QQUN54xMkXFZ74MMUihS8Vw68"};
 ;
@@ -992,7 +992,8 @@ FW.RULES = [
  {id:'C5', name:'4-step round', desc:'Events, Actions, Upkeep, Reset. Upkeep sweeps the tracks left to right.'},
  {id:'C6', name:'Overflow waits', desc:'Order cards that do not fit on the rocket wait for the next flight instead of being discarded.'},
  {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true},
- {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'}
+ {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'},
+ {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'}
 ];
 // C8: events per round added for the player count (printed on the setup card)
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};
@@ -1172,8 +1173,8 @@ function checkSubmissionsDone(s){
 }
 function revealEvents(s){
   const pool = Object.values(s.submissions).filter(x=>x);
-  pool.push(drawCard(s));
-  shuffle(s, pool);
+  if(rule(s,'C9')){ shuffle(s, pool); pool.unshift(drawCard(s)); }   // C9: the deck card always comes up first (Dec 17)
+  else { pool.push(drawCard(s)); shuffle(s, pool); }
   const n = FW.eventsPerRound(s);
   const shown = pool.slice(0, n), unused = pool.slice(n);
   s.discard.push(...unused);
@@ -2644,7 +2645,7 @@ FW.rulebookHTML = function(s){
    <li>Shuffle the roles${alien?' (Spy, Politician, Academic, Hoarder, Handyman, Visionary and Coward)':' (Spy, Politician, Academic, Hoarder, Handyman, Visionary)'} and deal 1 face down to each player. Keep yours secret.</li>
    ${r.C7?'<li>Deal each player 1 face-up specialty card (see Specialties).</li>':''}
    <li>Choose a first player.</li></ul>`],
-  ['round','A round', `<ol class="rbsteps"><li><b>Events.</b> Everyone draws 1 event card, then secretly puts 1 card from their hand face down in the middle. Add 1 card from the deck and shuffle them. Reveal ${ev.join(', ').replace(/, (\d)$/,' or $1')} of them (Phase I, II, III); the rest are discarded. Revealed events happen right away.</li>
+  ['round','A round', `<ol class="rbsteps"><li><b>Events.</b> Everyone draws 1 event card, then secretly puts 1 card from their hand face down in the middle. ${r.C9?'Flip the top card of the event deck: it always happens [Changed C9]. Shuffle the submitted cards and flip more until':'Add 1 card from the deck and shuffle them. Reveal'} ${ev.join(', ').replace(/, (\d)$/,' or $1')} ${r.C9?'events are revealed':'of them'} (Phase I, II, III); the rest are discarded. Revealed events happen right away.</li>
    <li><b>Actions.</b> Starting with the first player and going clockwise, each player places 1 token on an open space and does that action. Keep going around until all tokens are placed. Astronaut tokens go on the station, the Ground Control token goes on Ground Control. If a token has no open space left, it goes unused.</li>
    <li><b>Upkeep.</b> Work across the life-support tracks from left to right. For each one, first move it, then check its color:
      <ul><li><b>Food:</b> −1 per player.</li><li><b>Power:</b> +1 from the solar arrays, minus each Power event in its lane.</li><li><b>O₂:</b> minus each O₂ event in its lane and each open hull breach.</li><li><b>H₂O:</b> minus each H₂O event in its lane.</li></ul>
@@ -3616,7 +3617,7 @@ function revealOnBoard(s){
     cards.push(`<div class="rcard" data-i="${i}"><div class="flip"><div class="face backf">${FW.cardBack()}</div>${face}</div></div>`);
   }
   lay.innerHTML = `<div class="evstage"><div class="evdim"></div>
-    <div class="evtitle"><b>Events this round</b><span id="evcap">${subs} card${subs===1?'':'s'} collected, plus 1 from the deck</span></div>
+    <div class="evtitle"><b>Events this round</b><span id="evcap">${subs} card${subs===1?'':'s'} collected, plus 1 from the deck${s.rules.C9?' (always revealed)':''}</span></div>
     ${cards.join('')}
     <div class="evdeck" style="left:${PILE.x+480}px;top:${PILE.y-77}px">${FW.cardBack()}<small>Event deck</small></div>
     <div class="evdisc" style="left:70px;top:${PILE.y-77}px"><small>Discard</small></div>

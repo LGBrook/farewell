@@ -918,7 +918,7 @@ function revealOnBoard(s){
     cards.push(`<div class="rcard" data-i="${i}"><div class="flip"><div class="face backf">${FW.cardBack()}</div>${face}</div></div>`);
   }
   lay.innerHTML = `<div class="evstage"><div class="evdim"></div>
-    <div class="evtitle"><b>Events this round</b><span id="evcap">${subs} card${subs===1?'':'s'} collected, plus 1 from the deck</span></div>
+    <div class="evtitle"><b>Events this round</b><span id="evcap">${subs} card${subs===1?'':'s'} collected, plus 1 from the deck${s.rules.C9?' (always revealed)':''}</span></div>
     ${cards.join('')}
     <div class="evdeck" style="left:${PILE.x+480}px;top:${PILE.y-77}px">${FW.cardBack()}<small>Event deck</small></div>
     <div class="evdisc" style="left:70px;top:${PILE.y-77}px"><small>Discard</small></div>

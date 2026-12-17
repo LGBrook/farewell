@@ -152,8 +152,8 @@ function checkSubmissionsDone(s){
 }
 function revealEvents(s){
   const pool = Object.values(s.submissions).filter(x=>x);
-  pool.push(drawCard(s));
-  shuffle(s, pool);
+  if(rule(s,'C9')){ shuffle(s, pool); pool.unshift(drawCard(s)); }   // C9: the deck card always comes up first (Dec 17)
+  else { pool.push(drawCard(s)); shuffle(s, pool); }
   const n = FW.eventsPerRound(s);
   const shown = pool.slice(0, n), unused = pool.slice(n);
   s.discard.push(...unused);
