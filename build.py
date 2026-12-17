@@ -6,14 +6,20 @@ ART = pathlib.Path('/mnt/project-files/app/design/art')
 
 
 def candy_rocket(K, rk):
-    """Shawna's pick Dec 17: the 66 mm Candy rocket (design rocket-candy-66.svg, viewBox in mm, 98 x 144 incl. fins).
-    Same 4x5 slots (9.5 mm pitch) + food well; board notches still use the old slim outline until the GC redesign."""
-    import re
-    svg = (ART.parent / 'rocket-candy-66.svg').read_text()
+    """Shawna's pick Dec 17 (changed from Candy 66): rocket A, 52 mm body, lower nose, Candy colours
+    (design rocket-mid-52.svg + rocket-mid-52.json, viewBox in mm, tip at 38,2). Strokes are in mm already."""
+    import re, json as _j, icons as IC
+    G = _j.loads((ART.parent / 'rocket-mid-52.json').read_text())
+    svg = (ART.parent / 'rocket-mid-52.svg').read_text()
     svg = re.sub(r'<metadata>.*?</metadata>', '', svg, flags=re.S).replace(' xmlns:c2pa="http://c2pa.org/manifest"', '')
-    svg = re.sub(r'stroke-width="([\d.]+)"', lambda m: f'stroke-width="{float(m.group(1))/2.2:.2f}"', svg)   # strokes were tuned for 3 px/mm
-    svg = re.sub(r'width="98" height="144"', f'width="{98*K:.1f}" height="{144*K:.1f}"', svg, count=1)
-    rk.update({'W': 98 * K, 'H': 144 * K, 'slot': 9.5 * K, 'cube': 8 * K, 'cargoTop': 40.05 * K, 'foodTop': 89.5 * K, 'food': 10 * K, 'art': svg, 'candy': True})
+    svg = re.sub(r'<svg([^>]*?) width="[\d.]+" height="[\d.]+"', lambda m: f'<svg{m.group(1)} width="{G["W"]*K:.1f}" height="{G["H"]*K:.1f}"', svg, count=1)
+    svg = svg.replace('id="r52b"', 'id="r52b-%d"' % round(K*10)).replace('url(#r52b)', 'url(#r52b-%d)' % round(K*10))
+    sg, fd = G['slot_grid'], G['food']
+    finbot = max(y for x, y in IC.CANDY_OUTLINE if abs(x - 49) > 20) - 2
+    rk.update({'W': G['W'] * K, 'H': G['H'] * K, 'slot': sg['pitch'] * K, 'cube': sg['cube'] * K, 'cargoTop': sg['y'] * K,
+               'foodTop': fd['y'] * K, 'food': fd['h'] * K, 'art': svg, 'tip': G['tip'][1] * K,
+               'd': IC.rocket_d(K, G['W'] * K / 2, G['tip'][1] * K), 'half': IC.ROCKET['half'] * K, 'nose': IC.NOSE_DEPTH * K,
+               'finbot': finbot * K})
     return rk
 
 def norm(name):

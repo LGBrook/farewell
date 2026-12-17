@@ -312,7 +312,8 @@ function gameShell(){
 // under the track so each phase's LAST round sits right under its goal; phase brackets with events per round.
 const PH_COL = ['#4FC1B5','#F2B33D','#E07BA8'];
 function fundTrack(s, compact){
-  const MAXV = 15, goals = FW.goals(s), cw = compact?34:62, gap = compact?2:4, ch = compact?16:30, cr = compact?14:24;
+  const mid = compact==='mid'; if(mid) compact = false;
+  const MAXV = 15, goals = FW.goals(s), cw = compact?34:mid?38:62, gap = compact?2:mid?3:4, ch = compact?16:mid?26:30, cr = compact?14:mid?22:24;
   const cx = v => (v-1)*(cw+gap), W = MAXV*(cw+gap)-gap, y = compact?7:10;
   const money = v => v<10 ? `$${v*100}M` : `$${(v/10).toFixed(1).replace('.0','')}B${v===MAXV?'+':''}`;
   const f = Math.min(MAXV, s.funding);
@@ -330,7 +331,7 @@ function fundTrack(s, compact){
       o += `<span class="fdb ${s.phase===p?'cur':''}" style="left:${L}px;top:${y+ch+34}px;width:${Rr-L}px;--pc:${c}"><b>Phase ${['I','II','III'][p-1]}</b><span class="evchip" title="${FW.eventsPerRound(s,p)} event cards revealed each round"><svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true"><rect x="0.75" y="0.75" width="7.5" height="10.5" rx="1.5" fill="#F2A0B6" stroke="#fff" stroke-width="1"/></svg>${FW.eventsPerRound(s,p)}</span></span>`; }
   });
   if(!compact && goals[2] < MAXV){ const L = cx(goals[2]+1), Rr = cx(MAXV)+cw; o += `<span class="fdb extra" style="left:${L}px;top:${y+ch+34}px;width:${Rr-L}px">Extra funding</span>`; }
-  return `<div class="fdtrack ${compact?'mini':''}" style="width:${W}px;height:${compact? y+ch+4+cr+1 : y+ch+34+26}px">${o}</div>`;
+  return `<div class="fdtrack ${compact?'mini':''} ${mid?'midt':''}" style="width:${W}px;height:${compact? y+ch+4+cr+1 : y+ch+34+26}px">${o}</div>`;
 }
 function phaseTrack(s){
   const G = FW.GC7 || {icons:{}}; const goals = FW.goals(s); const evN = p => FW.eventsPerRound(s, p);
@@ -390,74 +391,78 @@ function scoreTracks(p){
   return `<div class="b3"><div class="b3g" style="${grid}">${head}${rows}</div><div class="b3t">Total <b>${runningScore(p)}</b>${lost?`<small>incl. −${2*lost} lost</small>`:''}</div></div>`;
 }
 function gcPanel(s){
-  // Ground Control console chosen in design (GCConsole2): a 1400x820 flight control room seen from above, scaled like the board.
+  // Ground Control board B2 (Shawna, Dec 17; design gfx_gc2.py): 440 x 325 mm at 2 px/mm like the station, on the
+  // console-room floor. Screens on top, four station-style action cards, Load (cube spots + face-up Orders + a nose notch
+  // in its right edge = rocket spot 1, rocket lying nose-left), Launch running to the board edge where a half-rocket notch
+  // in the edge is spot 2 (rocket upright, half off the board, on a launch platform). Upgrade market = separate strip.
   const G = FW.GC7 || {spaces:{}, icons:{}, cubes:{}}; const spaces = H.gcSpaces(s);
-  const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(gcHex(s.players[o.player]),26,s.players[o.player].name) : ''; };
+  const occ = sp => { const o = H.occupants(s,sp)[0]; return o ? FW.gcToken(gcHex(s.players[o.player]),24,s.players[o.player].name) : ''; };
   const closed = sp => s.flags.closed && s.flags.closed[sp];
-  // upgrades with no station room lie on the Ground Control space they improve (Shawna, Dec 16)
   const gcUp = (id, txt) => s.upgrades.includes(id) ? `<span class="gcupg" data-upgrade="${id}">${(FW.BOARD7||{}).up||''}<b>${esc(H.upg(id).name)}</b><small>${txt}</small></span>` : '';
-  const main = ['lobby','food','robot','draw1'].filter(sp=>spaces.includes(sp)&&G.spaces[sp]);
-  const tile = (sp,i) => { const g = G.spaces[sp];
-    const extra = sp==='launch' ? `<small class="note">Moves the rocket from Load to the pad. At round end it flies to the station’s Docking Bay (3), unloads, then comes back to Load.</small>` : sp==='robot' ? `${s.robot.holder==null?`<span class="robotdock" title="The robot is docked here">${FW.robotIcon(34)}</span>`:''}<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : '';
+  const OX = 20, OY = 56, BW = 880, BH = 650, CW = 178, CH = 127;
+  const COL = {lobby:'#C99A2E', food:'#1D9A8F', robot:'#3B7DD8', draw1:'#3B7DD8', load:'#D9822B', launch:'#D9822B'};
+  const NOTE = {lobby:'Publicity counts double with Advertising Campaign.', food:`${s.rules.C3?'3':'2'} per crew${s.upgrades.includes('supplychain')&&s.rules.C3?' (Supply Chains)':''}.`, draw1:"Adds to this round's shipment.",
+    launch:'Move the rocket to the pad. At round end it flies to the Docking Bay.'};
+  const card = (sp, x, y, w, h) => { const g = G.spaces[sp] || {name:sp, icon:'', formula:''}, c = COL[sp] || g.color;
+    const note = sp==='robot' ? `${s.robot.holder==null?`<span class="robotdock" title="The robot is docked here">${FW.robotIcon(26)}</span>`:''}<small class="note">${s.robot.holder==null?'Robot is docked here.':'Robot is with '+esc(s.players[s.robot.holder].name)+(s.robot.ready?'.':' (from next round).')}</small>` : `<small class="note">${NOTE[sp]||''}</small>`;
     const ut = sp==='lobby' ? gcUp('advert','Publicity counts double') : (sp==='food' && s.rules.C3) ? gcUp('supplychain','Each food token = 3 per crew') : '';
-    return `<button class="gcs g7 space ${closed(sp)?'closed':''} ${ut?'gcupgd':''}" data-space="${sp}" style="left:${50+i*332}px;top:280px;width:310px"><span class="band" style="background:${ut?'#7B61C9':g.color}"></span>
-      <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
-      <span class="formula">${g.formula}</span>${ut}${extra}
-      <span class="spot" style="border-color:${g.color}">${occ(sp)}</span></span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
-  const goals = FW.goals(s);
-  const top = Math.max(15, goals[2], s.funding);   // track grows if the crew goes past $1.5B
-  let cells=''; for(let v=1; v<=top; v++){ const gi = goals.indexOf(v);
-    cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
-  // events that hit the station each round: phase + difficulty shift (Normal 2/3/4)
-  const evN = p => FW.eventsPerRound(s, p);
-  const ph = phaseTrack(s);
-  const lights = [1,2,3].map(n=>`<span class="light ${s.rocket.pos===n?'on':''}"><b>${n}</b><small>${['VAB','Pad','Docked'][n-1]}</small></span>`).join('');
-  // Rocket lane (design gc.py): Load tile with a nose cutout in its bottom edge -> rocket hangs there (spot 1)
-  // -> straight path -> launch pad (spot 2) -> Launch words beyond the pad -> flight path off to the station.
-  const RK = (FW.BOARD7||{}).rocket; const LD = RK ? RK.load : {x:380,y:490,w:480,h:150,at:400,d:''};
-  const NL = RK ? RK.half*2.0476 : 0;
-  const lt = G.spaces.load || {color:'#F08A3C', icon:''};
-  const clip = LD.d ? `clip-path:path('${LD.d}');border:none;border-radius:0;` : '';
-  const ledge = LD.d ? `<svg class="ledge" width="${LD.w}" height="${LD.h}" style="left:${LD.x}px;top:${LD.y}px" aria-hidden="true"><path d="${LD.d}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>` : '';
-  const ltw = LD.at - (RK?RK.half:30) - 24;
-  const loadTile = (s.rules.C3
-    ? `<button class="gcs g7 space loadc3 ${closed('load')?'closed':''}" data-space="load" style="left:${LD.x}px;top:${LD.y}px;width:${LD.w}px;height:${LD.h}px;${clip}"><span class="band" style="background:${lt.color}"></span><span class="gin" style="max-width:${ltw}px"><span class="thead"><span class="ticon" style="background:${lt.color}">${lt.icon}</span><b>Load</b><small class="lsub">Option: choose which face-up orders go on the rocket</small></span><span class="formula">${lt.formula||''}</span><span class="spot" style="border-color:${lt.color}">${occ('load')}</span></span></button>`
-    : `<div class="gcs g7 loadtile" style="left:${LD.x}px;top:${LD.y}px;width:${LD.w}px;height:${LD.h}px;${clip}"><span class="band" style="background:${lt.color}"></span><span class="gin" style="max-width:${ltw}px"><span class="thead"><span class="ticon" style="background:${lt.color}">${G.icons.crate||lt.icon}</span><b>Load</b></span>
-        <span class="lspots">${['O','H','C','Al','Au'].map(k=>`<button class="lspot space ${closed('res_'+k)?'closed':''}" data-space="res_${k}" title="Load ${k}: every face-up order showing ${k}" style="--cc:${k==='C'?'#8A8F99':FW.RES_INFO[k].front}">${H.occupants(s,'res_'+k).length?occ('res_'+k):(G.cubes20||G.cubes)[k]||''}<small>${k}</small></button>`).join('')}</span><small class="lnote">Take a color: its face-up orders fill rocket slots.</small>${gcUp('supplychain','Load a second color too')}</span></div>`) + ledge;
-  let lane = '';
-  if(RK){
-    const r1x = LD.x + LD.at - RK.W/2, r1y = LD.y + LD.h - NL, r2x = r1x + RK.W + 140, r2y = r1y, py = r1y + RK.H*0.62, W = 1400;
-    const spot = (n, x, y) => `<div class="rspot gcr" data-rocket-spot="${n}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px">${s.rocket.pos===n ? FW.rocketPiece(s) : RK['slot'+n]}</div>`;
-    const tower = `<svg class="ltower" width="30" height="${RK.H.toFixed(0)}" aria-hidden="true" style="left:${(r2x+RK.W+6).toFixed(0)}px;top:${(r2y+8).toFixed(0)}px"><g opacity="0.72"><rect x="4" y="0" width="12" height="${(RK.H-6).toFixed(0)}" fill="#555B66"/>${Array.from({length:Math.floor((RK.H-22)/16)},(_,k)=>4+k*16).map(yy=>`<path d="M4 ${yy} L16 ${yy+14} M16 ${yy} L4 ${yy+14}" stroke="#3C4149" stroke-width="2"/>`).join('')}</g></svg>`;
-    const base = `<div class="lbase" style="left:${(r2x-14).toFixed(0)}px;top:${(r2y+RK.H+2).toFixed(0)}px;width:${(RK.W+28).toFixed(0)}px"></div>`;
-    const paths = `<svg class="lpaths" width="${W}" height="820" aria-hidden="true"><path d="M${(r1x+RK.W-4).toFixed(0)} ${py.toFixed(0)} H${(r2x-8).toFixed(0)}" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${(r2x-16).toFixed(0)} ${(py-6).toFixed(0)} L${(r2x-6).toFixed(0)} ${py.toFixed(0)} L${(r2x-16).toFixed(0)} ${(py+6).toFixed(0)} Z" fill="#6B97F7"/><path d="M${(r2x+RK.W/2).toFixed(0)} ${(r2y-6).toFixed(0)} C${(r2x+RK.W/2).toFixed(0)} ${LD.y-60} ${W-200} ${LD.y-22} ${W-6} ${LD.y-22}" fill="none" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${W-16} ${LD.y-28} L${W-4} ${LD.y-22} L${W-16} ${LD.y-16} Z" fill="#6B97F7"/></svg><div class="flylabel" style="left:${(r2x+RK.W/2+14).toFixed(0)}px;top:${LD.y-36}px">TO THE STATION · DOCKING BAY →</div>`;
-    const ltx = r2x + RK.W + 50;
-    const launch = G.spaces.launch ? tile('launch', 0).replace(/style="left:[^"]*"/, `style="left:${ltx.toFixed(0)}px;top:${LD.y}px;width:${(W-50-ltx).toFixed(0)}px;height:${(RK.H+10).toFixed(0)}px"`) : '';
-    lane = paths + base + tower + spot(1, r1x, r1y) + spot(2, r2x, r2y) + launch;
-  }
-  // Real card sizes (Shawna, Dec 16): Ground Control is printed at 1.5 px/mm, so a poker card (63.5 x 88.9 mm) is 95 x 133 px.
-  // Upgrade cards are landscape (they lie over the room they improve on the station), event/order cards portrait.
-  const CW = 95, CHH = 133;
-  const ucard = id => { const u = H.upg(id); return `<span class="uscale" title="${esc(u.name)}">${FW.upgFace(s, id)}</span>`; };   // same card as where it lies once built
-  const upgTray = `<button class="gcs tray7 upg7" id="b-upgs" style="left:50px;top:690px;width:${4*CHH+3*10+26}px;height:${CW+46}px"><span class="thead"><span class="ticon" style="background:#9B86E0">${(FW.BOARD7||{}).up18||''}</span><b>Upgrade market</b><small class="usub">face up, real card size · tap to see them</small></span><span class="orow urow">${[0,1,2,3].map(k=>{ const id = s.upgradeRow[k]; return `<span class="uslot2" style="width:${CHH}px;height:${CW}px">${id?ucard(id):'<small>empty</small>'}</span>`; }).join('')}</span></button>`;
-  return `<div class="gc7">${zoomCtl('gc')}
-    <div id="gcwrap"><div id="gcsizer"><div class="gcstage">
-      ${G.floor||''}
-      <div class="gchdr"><h3>GROUND CONTROL</h3><small>Flight control room, seen from above · ${s.gcSeat!=null?`${esc(s.players[s.gcSeat].name)} runs Ground Control with 4 tokens a round`:"each player has 1 Ground Control token per round"}</small></div>
-      <div class="screen2" style="left:50px;top:104px;width:240px"><span class="slabel">LOBBY</span>
-        <div class="lob"><span class="ltray">${G.icons.flask16||''}<b>${s.gcSupply.R}</b>${G.icons.star16||''}<b>${s.gcSupply.P}</b></span><small>Lobby tray: Research and Publicity from the Comm Link wait here.</small></div></div>
-      <div class="screen2 mainscr" style="left:306px;top:104px;width:1044px"><span class="slabel">MAIN SCREEN</span>
-        <div class="fhead2">${G.icons.coin||''}<span>FUNDING · ROUNDS · EVENTS PER ROUND</span><b>Crew has ${FW.money(s.funding)}</b></div>
-        ${fundTrack(s)}</div>
-      ${main.map(tile).join('')}
-      <button class="gcs tray7" id="b-orders" style="left:50px;top:486px;width:300px;height:190px"><span class="thead">${G.icons.inbox||''}<b>Orders</b></span>
-        <span class="orow"><span class="oslot2" style="width:${CW}px;height:${CHH}px">${s.orders.length ? s.orders.slice(-3).map((id,k,a)=>`<span class="ocard" style="left:${k*5}px;top:${k*4}px">${FW.eventCard(id)}</span>`).join('') + `<b class="ocount">${s.orders.length}</b>` : '<small>ORDERS</small>'}</span><small>${s.orders.length} card${s.orders.length===1?'':'s'} from the Comm Link, laid face up so everyone sees what is ordered. Tap to look.</small></span></button>
-      ${loadTile}${lane}${upgTray}
-      
+    return `<button class="gcb2 space ${closed(sp)?'closed':''} ${ut?'gcupgd':''}" data-space="${sp}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="band" style="background:${ut?'#7B61C9':c}"></span>
+      <span class="gin"><span class="thead"><span class="ticon" style="background:${c}">${g.icon}</span><b>${esc(g.name)}</b></span><span class="formula">${g.formula}</span>${ut}${note}</span>
+      <span class="spot" style="border-color:${c}">${occ(sp)}</span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
+  const gap = (BW-40-4*CW)/3;
+  const acts = ['lobby','food','robot','draw1'].filter(sp=>spaces.includes(sp)&&G.spaces[sp]).map((sp,i)=>card(sp, OX+20+i*(CW+gap), OY+166, CW, CH)).join('');
+  // rocket geometry (real piece, 2 px/mm, same as the station)
+  const RK = (FW.BOARD8||{}).rocket || {W:152,H:268,half:44,nose:35,tip:4,finbot:240,d:''};
+  const LX = OX+20, LY = OY+346, LW = 380, LH = 250, NL = RK.nose;
+  const LD = `M12 0 H${LW-12} A12 12 0 0 1 ${LW} 12 V${(LH/2-RK.half).toFixed(2)} L${(LW-NL).toFixed(2)} ${LH/2} L${LW} ${(LH/2+RK.half).toFixed(2)} V${LH-12} A12 12 0 0 1 ${LW-12} ${LH} H12 A12 12 0 0 1 0 ${LH-12} V12 A12 12 0 0 1 12 0 Z`;
+  const notchD = (FW.BOARD8||{}).gcLoadNotch || LD;
+  const lt = G.spaces.load || {icon:'', formula:''};
+  const espots = ['O','H','C','Al','Au'].map(k=>`<button class="lspot space ${closed('res_'+k)?'closed':''}" data-space="res_${k}" title="Load ${k}: every face-up order showing ${k}" style="--cc:${k==='C'?'#8A8F99':FW.RES_INFO[k].front}">${H.occupants(s,'res_'+k).length?occ('res_'+k):(G.cubes20||G.cubes)[k]||''}</button>`).join('');
+  const loadLeft = s.rules.C3
+    ? `<button class="space loadc3b ${closed('load')?'closed':''}" data-space="load"><span class="formula">${lt.formula||''}</span><small>Choose which face-up orders go on the rocket.</small><span class="spot" style="border-color:${COL.load}">${occ('load')}</span></button>`
+    : `<small class="note">Put your token on a colour: every face-up order showing it goes into the rocket.</small><span class="lgrid">${espots}</span><small class="note dim">One token per colour. ${H.capacity(s)} slots; orders that don't fit wait.</small>`;
+  const ORX = LX+190, ORY = LY+46, OS = 127/300;
+  const orders = `<span class="olabel" style="left:${ORX}px;top:${ORY-20}px">${G.icons.inbox||''}ORDERS · FACE UP</span>
+    <button class="ordslot" id="b-orders" style="left:${ORX}px;top:${ORY}px" title="Orders pile: tap to look">${s.orders.length ? s.orders.slice(-3).map((id,k)=>`<span class="ocard2" style="left:${k*5}px;top:${k*4}px;transform:scale(${OS})">${FW.eventCard(id)}</span>`).join('') + `<b class="ocount">${s.orders.length}</b>` : '<small>ORDERS</small>'}</button>`;
+  const load = `<div class="gload" style="left:${LX}px;top:${LY}px;width:${LW}px;height:${LH}px;clip-path:path('${notchD}')"><span class="band" style="background:${COL.load}"></span>
+      <span class="gin" style="width:170px"><span class="thead"><span class="ticon" style="background:${COL.load}">${G.icons.crate||lt.icon}</span><b>Load</b></span>${loadLeft}${gcUp('supplychain','Load a second colour too')}</span></div>
+    <svg class="ledge" width="${LW}" height="${LH}" style="left:${LX}px;top:${LY}px" aria-hidden="true"><path d="${notchD}" fill="none" stroke="#2B3F63" stroke-width="2"/></svg>${orders}`;
+  // spot 1: rocket lies sideways, nose left in the Load notch
+  const tipx = LX+LW-NL, cy = LY+LH/2;
+  const rot = (x, y, deg, inner) => `<div class="rspot gcr" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${RK.W}px;height:${RK.H}px;transform:rotate(${deg}deg)">${inner}</div>`;
+  const dashed = `<svg width="${RK.W}" height="${RK.H}" aria-hidden="true" style="overflow:visible"><path d="${RK.d}" fill="rgba(107,151,247,.06)" stroke="#6B97F7" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round"/></svg>`;
+  const c1x = tipx - RK.tip + RK.H/2;
+  const spot1 = `<div data-rocket-spot="1">${rot(c1x-RK.W/2, cy-RK.H/2, -90, s.rocket.pos===1 ? FW.rocketPiece(s,'',RK) : dashed)}</div><span class="rlabel" style="left:${(tipx+RK.H*0.28).toFixed(0)}px;top:${(cy+RK.W/2+4).toFixed(0)}px">1 · LOADING</span>`;
+  // spot 2: the board edge itself; left half of the rocket outline cut into it, platform + tower
+  const EDGE = OX+BW, r2x = EDGE-RK.W/2, r2y = LY-14, baseY = r2y+RK.finbot+2, pw = RK.W/2+36;
+  const TX = Math.round(tipx - RK.tip + RK.H + 14), TW = EDGE-TX;
+  const lg = G.spaces.launch;
+  const launch = lg ? `<button class="gcb2 launchb2 space ${closed('launch')?'closed':''}" data-space="launch" style="left:${TX}px;top:${LY-24}px;width:${TW}px;height:${LH+48}px"><span class="band" style="background:${COL.launch}"></span>
+      <span class="gin" style="width:${Math.round(TW-pw-14)}px"><span class="thead"><span class="ticon" style="background:${COL.launch}">${lg.icon}</span><b>Launch</b></span><span class="formula">${lg.formula}</span><small class="note">${NOTE.launch}</small></span>
+      <span class="spot" style="border-color:${COL.launch}">${occ('launch')}</span>${closed('launch')?'<span class="closedtag">Closed this round</span>':''}</button>` : '';
+  const platform = `<div class="lplat" style="left:${EDGE-pw}px;top:${baseY.toFixed(0)}px;width:${pw}px"></div>`;
+  const tower = `<svg class="ltower" width="20" height="${(RK.finbot-30).toFixed(0)}" aria-hidden="true" style="left:${(EDGE-pw+4).toFixed(0)}px;top:${(r2y+30).toFixed(0)}px"><g opacity="0.8"><rect x="4" y="0" width="10" height="${(RK.finbot-30).toFixed(0)}" fill="#555B66"/>${Array.from({length:Math.max(0,Math.floor((RK.finbot-44)/14))},(_,k)=>4+k*14).map(yy=>`<path d="M4 ${yy} L14 ${yy+12} M14 ${yy} L4 ${yy+12}" stroke="#3C4149" stroke-width="2"/>`).join('')}</g></svg>`;
+  const notch = `<svg class="pnotch" width="${RK.W}" height="${RK.H}" style="left:${r2x}px;top:${r2y}px" aria-hidden="true"><defs><clipPath id="lhN"><rect x="-5" y="-5" width="${RK.W/2+1.5}" height="${RK.H+10}"/></clipPath><clipPath id="rhN"><rect x="${RK.W/2}" y="-5" width="${RK.W}" height="${RK.H+10}"/></clipPath></defs>
+      <g clip-path="url(#lhN)"><path d="${RK.d}" fill="#0A1426" stroke="#3A4A66" stroke-width="2" stroke-linejoin="round"/></g>${s.rocket.pos===2?'':`<g clip-path="url(#rhN)"><path d="${RK.d}" fill="rgba(107,151,247,.06)" stroke="#6B97F7" stroke-width="1.6" stroke-dasharray="5 3"/></g>`}</svg>`;
+  const spot2 = `<div class="rspot gcr" data-rocket-spot="2" style="left:${r2x}px;top:${r2y}px">${s.rocket.pos===2 ? FW.rocketPiece(s,'',RK) : ''}</div><span class="rlabel" style="left:${(EDGE+RK.W/2+8).toFixed(0)}px;top:${(r2y+50).toFixed(0)}px">2 · LAUNCH PAD<small>Flies to the station's Docking Bay at round end.</small></span>`;
+  const path = `<svg class="lpaths" width="${EDGE}" height="${OY+BH}" aria-hidden="true"><path d="M${(tipx-RK.tip+RK.H+2).toFixed(0)} ${cy} H${(EDGE-RK.W/2-30).toFixed(0)}" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${(EDGE-RK.W/2-38).toFixed(0)} ${cy-6} L${(EDGE-RK.W/2-28).toFixed(0)} ${cy} L${(EDGE-RK.W/2-38).toFixed(0)} ${cy+6} Z" fill="#6B97F7"/></svg>`;
+  // separate upgrade market strip (real card size: landscape 178 x 127)
+  const MY = OY+BH+56, MW = 4*CW+5*12+130;
+  const market = `<button class="mkt2" id="b-upgs" style="left:${OX}px;top:${MY}px;width:${MW}px;height:${CH+24}px" title="Upgrade market: tap to see the cards"><span class="mhead"><span class="ticon" style="background:#7B61C9">${(FW.BOARD7||{}).up18||''}</span><b>Upgrade market</b><small>4 face up. Refill from the deck after a build.</small></span>
+      ${[0,1,2,3].map(k=>{ const id = s.upgradeRow[k]; return `<span class="mslot" style="left:${130+k*(CW+12)}px;width:${CW}px;height:${CH}px">${id?FW.upgFace(s,id):'<small>empty</small>'}</span>`; }).join('')}</button>`;
+  const lobby = `<div class="screen2 b2" style="left:${OX+20}px;top:${OY+22}px;width:170px;height:118px"><span class="slabel">LOBBY TRAY</span>
+      <div class="lob"><span class="ltray">${G.icons.flask16||''}<b>${s.gcSupply.R}</b>${G.icons.star16||''}<b>${s.gcSupply.P}</b></span><small>Research and Publicity from the Comm Link wait here.</small></div></div>`;
+  const mainScr = `<div class="screen2 b2 mainscr" style="left:${OX+206}px;top:${OY+22}px;width:654px;height:118px"><span class="slabel">MAIN SCREEN · FUNDING AND ROUNDS <b>Crew has ${FW.money(s.funding)}</b></span>${fundTrack(s,'mid')}</div>`;
+  return `<div class="gc7 gcb2wrap">${zoomCtl('gc')}
+    <div id="gcwrap"><div id="gcsizer"><div class="gcstage b2stage" style="width:${GC_W}px;height:${GC_H}px">
+      <div class="gcboard" style="left:${OX}px;top:${OY}px;width:${BW}px;height:${BH}px">${G.floor||''}</div>
+      <div class="gchdr"><h3>GROUND CONTROL</h3><small>${s.gcSeat!=null?`${esc(s.players[s.gcSeat].name)} runs Ground Control with 4 tokens a round`:'Each player has 1 Ground Control token per round'}</small></div>
+      ${lobby}${mainScr}${acts}${load}${launch}${path}${platform}${tower}${notch}${spot1}${spot2}${market}
     </div></div></div>
     <details class="rocketbox"><summary>Rocket cargo</summary><div class="rbin">${FW.rocketHTML(s)}<div><p>${['At Load (Ground Control)','On the launch pad','Docked at the Docking Bay'][s.rocket.pos-1]}. ${H.rocketLoad(s)}/${H.capacity(s)} cubes${s.rocket.waitingFood?`, ${s.rocket.waitingFood} food waiting for the next flight`:''}.</p><p class="fine">Load at Ground Control, then Launch: the rocket docks at the Docking Bay at the end of that round.</p></div></div></details>
   </div>`;
 }
+const GC_W = 1130, GC_H = 920;
 // zoom (+ / − / fit) for the station board and Ground Control, remembered in settings
 function zoomOf(w){ return ((app.settings.zoom||{})[w]) || 1; }
 function zoomCtl(w){ return `<div class="zoomctl" data-zoom="${w}"><button class="ghost sm" data-zz="-" aria-label="Zoom out">−</button><button class="ghost sm" data-zz="fit" aria-label="Fit to screen">Fit</button><button class="ghost sm" data-zz="+" aria-label="Zoom in">+</button></div>`; }
@@ -470,8 +475,8 @@ function wireZoom(){
 }
 function fitGC(){
   const wrap = $('#gcwrap'), sc = $('#gcwrap .gcstage'); if(!wrap||!sc) return;
-  const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/1400, w<700 ? 0.5 : 0)) * zoomOf('gc');
-  sc.style.transform = `scale(${k})`; wrap.style.height = (840*k)+'px'; wrap.classList.toggle('pan', 1400*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (1400*k)+'px';
+  const w = wrap.clientWidth; const k = Math.min(1, Math.max(w/GC_W, w<700 ? 0.5 : 0)) * zoomOf('gc');
+  sc.style.transform = `scale(${k})`; wrap.style.height = (GC_H*k)+'px'; wrap.classList.toggle('pan', GC_W*k > w+1); const sz = $('#gcsizer'); if(sz) sz.style.width = (GC_W*k)+'px';
 }
 window.addEventListener('resize', ()=>{ if(app.s) fitGC(); });
 

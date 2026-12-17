@@ -262,7 +262,7 @@ function pads(s){
   const D = (FW.BOARD7||{}).dock, R = (FW.BOARD7||{}).rocket; if(!D || !R) return '';
   const [x,y] = LAYOUT.supply, tx = x + D.L, ty = y + D.h/2;
   const tail = tx - R.H, fly = `<svg width="1400" height="1000" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><path d="M0 ${(ty-70).toFixed(0)} C${(tail*0.45).toFixed(0)} ${(ty-70).toFixed(0)} ${(tail-120).toFixed(0)} ${ty.toFixed(0)} ${(tail-10).toFixed(0)} ${ty.toFixed(0)}" fill="none" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${(tail-18).toFixed(0)} ${(ty-6).toFixed(0)} L${(tail-6).toFixed(0)} ${ty.toFixed(0)} L${(tail-18).toFixed(0)} ${(ty+6).toFixed(0)} Z" fill="#6B97F7"/></svg><div class="flylabel" style="left:14px;top:${(ty-92).toFixed(0)}px">FROM GROUND CONTROL · LAUNCH PAD</div>`;
-  if(s.rocket.pos===3) return fly + `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s)}</div>`;
+  if(s.rocket.pos===3) return fly + `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2+(R.tip||0)).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s)}</div>`;
   return fly + `<div class="rspot" data-rocket-spot="3" style="left:${(tx-R.H).toFixed(1)}px;top:${(ty-R.W/2).toFixed(1)}px">${D.slot}</div>`;
 }
 function arrowDown(x,y,h,c='#7B61C9'){ return `<svg class="aarrow" width="24" height="${h}" style="position:absolute;left:${x-12}px;top:${y}px" aria-hidden="true"><line x1="12" y1="0" x2="12" y2="${h-10}" stroke="${c}" stroke-width="3" stroke-dasharray="6 4"/><path d="M4 ${h-12} L12 ${h} L20 ${h-12} Z" fill="${c}"/></svg>`; }
@@ -390,7 +390,7 @@ function pads8(s){
   const B8 = FW.BOARD8, D = B8.dock, R = B8.rocket, r = B8.rooms.supply; if(!D || !R) return '';
   const tx = r.x + D.L, ty = r.y + r.h/2, tail = tx - R.H;
   const fly = `<svg width="${B8.W}" height="${B8.H}" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><path d="M0 ${(ty-50).toFixed(0)} C${(tail*0.45).toFixed(0)} ${(ty-50).toFixed(0)}, ${(tail-60).toFixed(0)} ${ty.toFixed(0)}, ${(tail-10).toFixed(0)} ${ty.toFixed(0)}" fill="none" stroke="#6B97F7" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M${(tail-18).toFixed(0)} ${(ty-6).toFixed(0)} L${(tail-6).toFixed(0)} ${ty.toFixed(0)} L${(tail-18).toFixed(0)} ${(ty+6).toFixed(0)} Z" fill="#6B97F7"/></svg><div class="flylabel" style="left:14px;top:${(ty-34).toFixed(0)}px;width:170px">FROM GROUND CONTROL<br>LAUNCH PAD</div>`;
-  if(s.rocket.pos===3) return fly + `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s,'',R)}</div>`;
+  if(s.rocket.pos===3) return fly + `<div class="rspot docked" data-rocket-spot="3" style="left:${(tx-R.H/2-R.W/2+(R.tip||0)).toFixed(1)}px;top:${(ty-R.H/2).toFixed(1)}px;transform:rotate(90deg)">${rocketPiece(s,'',R)}</div>`;
   return fly + `<div class="rspot" data-rocket-spot="3" style="left:${(tx-R.H).toFixed(1)}px;top:${(ty-R.W/2).toFixed(1)}px">${D.slot}</div>`;
 }
 function legend8(s){
