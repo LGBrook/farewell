@@ -900,7 +900,7 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .uface .formula,.uface .ufhead,.uface .upadd{flex-shrink:0}
 </style></head>
 <body><div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:19 UTC';
+<script>globalThis.FW = globalThis.FW || {}; FW.BUILD = '2026-12-17 00:28 UTC';
 ;
 globalThis.FW = globalThis.FW || {}; FW.PUSH = {"worker": "", "vapid": "BAQooJ-ie-NUjJkg1R-H4UX4lpLEFwaMxYnQaAHgYym6Ug0j7sHwLLm9V7Isj2QQUN54xMkXFZ74MMUihS8Vw68"};
 ;
@@ -995,10 +995,14 @@ FW.RULES = [
  {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true},
  {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'},
  {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'},
- {id:'C10', name:'Cheaper upgrades', desc:'Every upgrade costs 1 less Research (never less than 1). Off = the Research printed on the original upgrade cards.'}
+ {id:'C10', name:'Cheaper upgrades', desc:'Every upgrade costs 1 less Research (never less than 1). Off = the Research printed on the original upgrade cards.'},
+ {id:'C11', name:'Short first phase', desc:'Phase I has 2 rounds instead of 3 and its funding goal drops by $100M (Normal: $200M). Phases II and III are unchanged. Off = 3 rounds in every phase.'}
 ];
 // C8: events per round added for the player count (printed on the setup card)
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};
+// C11 (Dec 17): Phase I is 2 rounds and its goal is $100M lower
+FW.roundsIn = (s, phase) => (s.rules && s.rules.C11 && (phase||s.phase)===1) ? 2 : 3;
+FW.goals = s => FW.DIFFICULTY[s.difficulty].goals.map((g,k)=> k===0 && s.rules && s.rules.C11 ? g-1 : g);
 FW.eventsPerRound = (s, phase) => Math.max(1, (phase||s.phase) + FW.DIFFICULTY[s.difficulty].eventsExtra + ((s.rules && s.rules.C8) ? (FW.PLAYER_EVENTS[s.players.length]||0) : 0));
 
 // Difficulty changes ONE thing: events per round = phase + this number (+ the C8 player-count row).
@@ -1055,7 +1059,7 @@ function drawCard(s){
 const UNLOAD_PICK = 3;   // cubes per pick when unloading (rulebook: 2)
 function capacity(s){ return 20 + (s.upgrades.includes('rocket')?5:0); }
 function rocketLoad(s){ return sumVals(s.rocket.cargo); }
-function goal(s, phase){ return FW.DIFFICULTY[s.difficulty].goals[phase-1]; }
+function goal(s, phase){ return FW.goals(s)[phase-1]; }
 function engineerDiscountOk(p){ return p.character==='engineer'; }
 
 // Cost of an upgrade for a player, with C4 and Engineer applied. Returns {R, cubes:{...}}
@@ -1901,7 +1905,7 @@ function reset(s){
   s.startPlayer = (s.startPlayer+1) % s.players.length;
   cstep(s, {k:'tokens', g:'tokens', title:'Tokens come home', text:`Every token returns (Airlock and Brig stay). ${s.players[s.startPlayer].name} is the new first player.`});
   s.round++;
-  if(s.round>3) phaseEnd(s); else beginRound(s);
+  if(s.round>FW.roundsIn(s)) phaseEnd(s); else beginRound(s);
 }
 function phaseEnd(s){
   s.step = 'phaseEnd';
@@ -1912,7 +1916,7 @@ function phaseEnd(s){
     const cow = s.players.findIndex(p=>p.role==='coward');
     return gameOver(s, 'funding', `Funding fell short of $${g*100}M. The mission is cancelled.${cow>=0?` ${pname(s,cow)} was the Coward and wins!`:''}`);
   }
-  const lastRound = `${s.phase}.3`;
+  const lastRound = `${s.phase}.${FW.roundsIn(s)}`;
   if(!(s.robot.holder!=null && s.robot.takenRound===lastRound)) { if(s.robot.holder!=null) log(s, 'The robot returns to its dock.'); s.robot = {holder:null, ready:false, usedThisRound:false, takenRound:null}; }
   if(s.brig){ s.players[s.brig.player].sentHome++; log(s, `${pname(s,s.brig.player)}'s locked-in token is sent home.`, 'bad'); s.brig = null; }
   s.players.forEach((p,i)=>{ p.phaseBonus = 0;
@@ -2194,7 +2198,7 @@ function tracks(s){
 function money(v){ return v<=0 ? '$0' : v>=10 ? `$${(v/10).toFixed(1).replace('.0','')}B` : `$${v*100}M`; }
 FW.money = money;
 FW.fundingTrack = function(s){
-  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const goals = FW.goals(s);
   const max = Math.max(12, goals[2]+1, s.funding+1);
   let fund=''; for(let v=0; v<=Math.min(max,15); v++){ const gi = goals.indexOf(v); const g = gi>=0;
     fund += `<div class="fc ${g?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${money(v)}${g?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${money(v)}${g?`<small>Goal ${['I','II','III'][gi]}</small>`:''}</div>`; }
@@ -2202,7 +2206,7 @@ FW.fundingTrack = function(s){
 };
 FW.phasePips = s => timeline(s);
 function timeline(s){
-  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const goals = FW.goals(s);
   const blocks = [1,2,3].map(ph=>`<div class="phase ${s.phase===ph?'now':''}"><span class="pn">Phase ${['I','II','III'][ph-1]}</span><span class="rl">Rounds</span><div class="pips">${[1,2,3].map(rd=>{ const done = ph<s.phase||(ph===s.phase&&rd<s.round), cur = ph===s.phase&&rd===s.round; return `<div class="pip ${done?'done':''} ${cur?'cur':''}" title="Phase ${ph}, round ${rd}${cur?' (now)':done?' (done)':''}">${rd}</div>`; }).join('')}</div></div>`).join('');
   const max = Math.max(12, goals[2]+1, s.funding+1);
   let fund=''; for(let v=0; v<=Math.min(max,15); v++){ const gi = goals.indexOf(v); const g = gi>=0;
@@ -2627,7 +2631,7 @@ FW.rulebookHTML = function(s){
   const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
-  const goals = d.goals.map(FW.money);
+  const goals = (s ? FW.goals(s) : d.goals).map(FW.money);
   const A = FW.ART || {}, sc = k => (A.scenes||{})[k] || '';
   const vign = (k, cap) => sc(k) ? `<figure class="rbfig">${sc(k)}${cap?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>` : '';
   const crew = FW.COLORS.map(c=>`<span class="rbcrew" title="${esc(c.animal)}">${FW.meeple(c.hex, 54, c.animal)}</span>`).join('');
@@ -2637,7 +2641,7 @@ FW.rulebookHTML = function(s){
    <div class="rbcrewrow">${crew}</div></div>
    <p class="rbstory">In the year 4030, the human race has long been extinct. On a dying planet starved for resources, the animal kingdom has evolved to establish a civilization composed of five competing nations. As the planet’s condition grows more dire, the nations reluctantly come together to forge a path toward survival. Inspired by designs for space exploration left behind by their human predecessors, the animals dedicate themselves to the ambitious quest of venturing out to a more hospitable planet, bidding Mother Earth farewell.</p>
    <p class="rbstory">An elite crew groomed from the finest ranks of each nation embarks on a daring journey to the newly completed space station, proving Animal’s ability to survive in a space environment in preparation for the harrowing journey that lies ahead as animalkind’s only hope for a future. The fate of Earth’s last remaining children may be determined by the decisions of this small intrepid crew in the harsh environment of space, but the dangers ever encircling the explorers are closing in and it seems not all crewmembers are equally committed to the success of this crucial mission.</p>`],
-  ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases of 3 rounds</b> (9 rounds). At the same time, each of you chases your own points and a secret role.</p>
+  ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases</b>: ${r.C11?'Phase I has 2 rounds and Phases II and III have 3 (8 rounds) [Changed C11]':'3 rounds each (9 rounds)'}. At the same time, each of you chases your own points and a secret role.</p>
    <p>The crew survives together only if the station holds out and Ground Control is funded at the end of every phase. If the crew survives, the player with the most points wins. If the mission fails, everyone loses${alien?' (except a Coward, see Roles)':''}.</p>
    <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>${vign('crew_conflict')}`],
   ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.</li>
@@ -2654,7 +2658,7 @@ FW.rulebookHTML = function(s){
      <ul><li><b>Food:</b> −1 per player.</li><li><b>Power:</b> +1 from the solar arrays, minus each Power event in its lane.</li><li><b>O₂:</b> minus each O₂ event in its lane and each open hull breach.</li><li><b>H₂O:</b> minus each H₂O event in its lane.</li></ul>
      Food, O₂ or H₂O in <b class="rbo">orange (6–12)</b>: everyone loses 1 health. In <b class="rbr">red (1–5)</b>: everyone loses 2. Power in orange makes O₂ and H₂O drop 1 more; in red, 2 more. Then add 1 Publicity to the Video Camera, and add anything your built upgrades collect.</li>
    <li><b>Reset.</b> A launched rocket docks at the Docking Bay. Take back your tokens (tokens in the Airlock stay${alien?', and so does a token in the Brig':''}). The first-player token passes clockwise.</li></ol>
-   <p><b>After round 3 of each phase:</b> check funding (see Funding). The robot returns to its dock. ${alien?'A token in the Brig is sent home. ':''}Everyone draws or discards back to 3 cards (not after Phase III: the game is over).</p>`],
+   <p><b>After the last round of each phase</b>${r.C11?' (round 2 in Phase I, round 3 after that)':' (round 3)'}<b>:</b> check funding (see Funding). The robot returns to its dock. ${alien?'A token in the Brig is sent home. ':''}Everyone draws or discards back to 3 cards (not after Phase III: the game is over).</p>`],
   ['events','Event cards', `${vign('o2_leak')}<p>Every event card does two jobs: its picture side is an <b>event</b> that can hit the station, and its colored strip is an <b>order</b> for cubes (see Getting cubes).</p>
    <ul><li><b>Ongoing breakdowns</b> (leaks, shorts, solar damage) go in the lane beside the room they hit: the O₂ Regulator, the H₂O Regulator, or the Space Walk for Power. Each one drains its track every round until someone fixes it. Cards cascade in the lane so every card's bubbles stay visible: the pink bubble is what it drains, the blue bubble is what it costs to fix.</li>
    <li><b>Hull breaches</b> open a numbered hatch. An open breach drains O₂ every round until someone patches it.</li>
@@ -3012,12 +3016,12 @@ function gameShell(){
 }
 // phases and rounds tracker: GC main screen, and also across the top of the window (Shawna, Dec 16)
 function phaseTrack(s){
-  const G = FW.GC7 || {icons:{}}; const goals = FW.DIFFICULTY[s.difficulty].goals; const evN = p => FW.eventsPerRound(s, p);
-  return [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${[1,2,3].map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span><span class="gl">goal <em>${FW.money(goals[p-1])}</em></span><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
+  const G = FW.GC7 || {icons:{}}; const goals = FW.goals(s); const evN = p => FW.eventsPerRound(s, p);
+  return [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${Array.from({length:FW.roundsIn(s,p)},(_,k)=>k+1).map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span><span class="gl">goal <em>${FW.money(goals[p-1])}</em></span><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
 }
 function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
-  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(3,s.round)}">${phaseTrack(s)}</span><span class="st">${step}</span></div>
+  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(FW.roundsIn(s),s.round)}">${phaseTrack(s)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
    ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}${FW.net.on&&FW.net.mySeats.length&&FW.PUSH&&FW.PUSH.worker?`<button class="ghost sm" id="b-alerts" title="Get a notification when it’s your turn">${s.pushEp&&FW.net.mySeats.every(i=>s.pushEp[i])&&(()=>{ try{ return localStorage.getItem('fw-alerts'); }catch(e){ return null; } })()?'Alerts on':'Turn alerts'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
@@ -3060,7 +3064,7 @@ function gcPanel(s){
       <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
       <span class="formula">${g.formula}</span>${ut}${extra}
       <span class="spot" style="border-color:${g.color}">${occ(sp)}</span></span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
-  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const goals = FW.goals(s);
   const top = Math.max(15, goals[2], s.funding);   // track grows if the crew goes past $1.5B
   let cells=''; for(let v=1; v<=top; v++){ const gi = goals.indexOf(v);
     cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
@@ -3772,7 +3776,7 @@ function showSettings(){
   const s = app.s;
   modal(`<h2>Game settings</h2><div class="diffbox"><span>Difficulty</span><b>${FW.DIFFICULTY[s.difficulty].name}</b><small>${FW.DIFFICULTY[s.difficulty].label} This game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} events per round in Phases I / II / III.</small></div>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After the last round of a phase${s.rules.C11?' (round 2 in Phase I)':''}: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
 }
 // ---------- table chat for online games (Shawna, Dec 16) ----------
 const chatUI = {open:false, seen:0, unread:0, as:null};
@@ -3861,7 +3865,7 @@ function showMenu(){
 const TOUR = [
  {sel:'#topbar', text:'Welcome to Farewell. The top bar shows the phase, round, what is happening now, and how close the crew is to this phase’s funding goal.'},
  {sel:'.tracks', text:'Life support. Food, Power, O₂ and H₂O drop every round. In orange (6–12) everyone loses 1 health each round; in red, 2. Power that runs low drains O₂ and H₂O too.'},
- {sel:'.mainscr', text:'Ground Control’s main screen shows the three phases of three rounds and the crew’s shared funding. At the end of each phase funding must reach the gold goal, or the mission is cancelled.'},
+ {sel:'.mainscr', text:'Ground Control’s main screen shows the three phases and their rounds and the crew’s shared funding. At the end of each phase funding must reach the gold goal, or the mission is cancelled.'},
  {sel:'#dock', text:'Each round starts with events: everyone secretly submits one card from their hand, and a few are drawn at random. Some hurt the station; some help.'},
  {sel:'[data-space="o2"]', text:'Ongoing breakdowns stack next to the system they hit, like this O₂ Regulator. Pay the cubes shown on a card to fix it and score a repair.'},
  {sel:'#gc', text:'Ground Control. Each player has one Ground Control token per round: lobby Congress for funding, order food, take the robot or draw an order card. The rocket brings your orders.'},

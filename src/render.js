@@ -223,7 +223,7 @@ function tracks(s){
 function money(v){ return v<=0 ? '$0' : v>=10 ? `$${(v/10).toFixed(1).replace('.0','')}B` : `$${v*100}M`; }
 FW.money = money;
 FW.fundingTrack = function(s){
-  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const goals = FW.goals(s);
   const max = Math.max(12, goals[2]+1, s.funding+1);
   let fund=''; for(let v=0; v<=Math.min(max,15); v++){ const gi = goals.indexOf(v); const g = gi>=0;
     fund += `<div class="fc ${g?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${money(v)}${g?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${money(v)}${g?`<small>Goal ${['I','II','III'][gi]}</small>`:''}</div>`; }
@@ -231,7 +231,7 @@ FW.fundingTrack = function(s){
 };
 FW.phasePips = s => timeline(s);
 function timeline(s){
-  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const goals = FW.goals(s);
   const blocks = [1,2,3].map(ph=>`<div class="phase ${s.phase===ph?'now':''}"><span class="pn">Phase ${['I','II','III'][ph-1]}</span><span class="rl">Rounds</span><div class="pips">${[1,2,3].map(rd=>{ const done = ph<s.phase||(ph===s.phase&&rd<s.round), cur = ph===s.phase&&rd===s.round; return `<div class="pip ${done?'done':''} ${cur?'cur':''}" title="Phase ${ph}, round ${rd}${cur?' (now)':done?' (done)':''}">${rd}</div>`; }).join('')}</div></div>`).join('');
   const max = Math.max(12, goals[2]+1, s.funding+1);
   let fund=''; for(let v=0; v<=Math.min(max,15); v++){ const gi = goals.indexOf(v); const g = gi>=0;

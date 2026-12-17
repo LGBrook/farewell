@@ -28,7 +28,7 @@ function value(s, me, W){
   const goal = H.goal(s, Math.min(3,s.phase));
   const pockets = s.players.reduce((a,p)=>a+p.R+p.P,0);
   const tray = s.gcSupply.R + s.gcSupply.P*mult;
-  const roundsLeft = Math.max(1, 4 - Math.min(3,s.round));
+  const roundsLeft = Math.max(1, FW.roundsIn(s) + 1 - Math.min(FW.roundsIn(s),s.round));
   const gapNow = Math.max(0, goal - s.funding);
   const gapTray = Math.max(0, goal - s.funding - tray);
   const gapAll = Math.max(0, goal - s.funding - tray - pockets*0.8);

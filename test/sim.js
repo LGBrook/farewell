@@ -13,7 +13,7 @@ require(path.join(__dirname,'bot.js')); const botMove = globalThis.FWBOT.botMove
 
 const stats = {survived:0, funding:0, lost:0, errors:0, rounds:0, deathsPerGame:0, upgrades:0, endTracks:{food:0,power:0,o2:0,h2o:0}, failPhase:{1:0,2:0,3:0}, scoreSpread:0};
 for(let g=0; g<games; g++){
-  const rules = preset==='original' ? {} : {C3:true,C4:true,C5:true,C6:true, C7: preset==='all'};
+  const rules = preset==='original' ? {} : {C3:true,C4:true,C5:true,C6:true, C7: preset==='all', C9:true, C10:true, C11:true};
   const colors = FW.COLORS.slice(0,np);
   let s = FW.newGame({players: colors.map(c=>({name:c.animal, color:c.id})), rules, difficulty:diff, seed: Math.floor(r()*1e9), walkV:+(process.env.WALKV||3)});
   let steps = 0, lastErr = 0;

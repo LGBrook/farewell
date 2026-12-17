@@ -87,10 +87,14 @@ FW.RULES = [
  {id:'C7', name:'Specialties', desc:'Each player gets a Character card with a special ability.', optional:true},
  {id:'C8', name:'Events scale with players', desc:'Events per round change with the player count: 3 players 1 fewer, 5 or 6 players 1 more (setup card row). Off = the same events at every player count.'},
  {id:'C9', name:'One random event every round', desc:'The top card of the event deck is always revealed first; the secret submissions are shuffled and fill the rest. Off = the deck card is shuffled in with the submissions and may not come up.'},
- {id:'C10', name:'Cheaper upgrades', desc:'Every upgrade costs 1 less Research (never less than 1). Off = the Research printed on the original upgrade cards.'}
+ {id:'C10', name:'Cheaper upgrades', desc:'Every upgrade costs 1 less Research (never less than 1). Off = the Research printed on the original upgrade cards.'},
+ {id:'C11', name:'Short first phase', desc:'Phase I has 2 rounds instead of 3 and its funding goal drops by $100M (Normal: $200M). Phases II and III are unchanged. Off = 3 rounds in every phase.'}
 ];
 // C8: events per round added for the player count (printed on the setup card)
 FW.PLAYER_EVENTS = {3:-1, 4:0, 5:1, 6:1};
+// C11 (Dec 17): Phase I is 2 rounds and its goal is $100M lower
+FW.roundsIn = (s, phase) => (s.rules && s.rules.C11 && (phase||s.phase)===1) ? 2 : 3;
+FW.goals = s => FW.DIFFICULTY[s.difficulty].goals.map((g,k)=> k===0 && s.rules && s.rules.C11 ? g-1 : g);
 FW.eventsPerRound = (s, phase) => Math.max(1, (phase||s.phase) + FW.DIFFICULTY[s.difficulty].eventsExtra + ((s.rules && s.rules.C8) ? (FW.PLAYER_EVENTS[s.players.length]||0) : 0));
 
 // Difficulty changes ONE thing: events per round = phase + this number (+ the C8 player-count row).

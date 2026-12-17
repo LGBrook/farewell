@@ -14,7 +14,7 @@ FW.rulebookHTML = function(s){
   const alien = s && !r.C2, single = !!r.C3, d = s ? FW.DIFFICULTY[s.difficulty] : FW.DIFFICULTY.normal;
   const ev = s ? [1,2,3].map(p=>FW.eventsPerRound(s,p)) : [2,3,4];
   const SI = FW.SPACE_INFO, room = k => `<li><b>${esc(SI[k].name)}.</b> ${esc(SI[k].text)}</li>`;
-  const goals = d.goals.map(FW.money);
+  const goals = (s ? FW.goals(s) : d.goals).map(FW.money);
   const A = FW.ART || {}, sc = k => (A.scenes||{})[k] || '';
   const vign = (k, cap) => sc(k) ? `<figure class="rbfig">${sc(k)}${cap?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>` : '';
   const crew = FW.COLORS.map(c=>`<span class="rbcrew" title="${esc(c.animal)}">${FW.meeple(c.hex, 54, c.animal)}</span>`).join('');
@@ -24,7 +24,7 @@ FW.rulebookHTML = function(s){
    <div class="rbcrewrow">${crew}</div></div>
    <p class="rbstory">In the year 4030, the human race has long been extinct. On a dying planet starved for resources, the animal kingdom has evolved to establish a civilization composed of five competing nations. As the planet’s condition grows more dire, the nations reluctantly come together to forge a path toward survival. Inspired by designs for space exploration left behind by their human predecessors, the animals dedicate themselves to the ambitious quest of venturing out to a more hospitable planet, bidding Mother Earth farewell.</p>
    <p class="rbstory">An elite crew groomed from the finest ranks of each nation embarks on a daring journey to the newly completed space station, proving Animal’s ability to survive in a space environment in preparation for the harrowing journey that lies ahead as animalkind’s only hope for a future. The fate of Earth’s last remaining children may be determined by the decisions of this small intrepid crew in the harsh environment of space, but the dangers ever encircling the explorers are closing in and it seems not all crewmembers are equally committed to the success of this crucial mission.</p>`],
-  ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases of 3 rounds</b> (9 rounds). At the same time, each of you chases your own points and a secret role.</p>
+  ['goal','The goal', `<p>Farewell is a semi-cooperative game for 3 to 6 players. Your animal crew must keep a failing space station alive for <b>3 phases</b>: ${r.C11?'Phase I has 2 rounds and Phases II and III have 3 (8 rounds) [Changed C11]':'3 rounds each (9 rounds)'}. At the same time, each of you chases your own points and a secret role.</p>
    <p>The crew survives together only if the station holds out and Ground Control is funded at the end of every phase. If the crew survives, the player with the most points wins. If the mission fails, everyone loses${alien?' (except a Coward, see Roles)':''}.</p>
    <p>Every action you spend saving Food, Power, O₂ or H₂O is an action you don't spend on your own points. That is the whole game.</p>${vign('crew_conflict')}`],
   ['setup','Setup', `<ul><li>Each player takes a player board, 1 cube of each kind (O, H, C, Al, Au), 1 Research, 1 Publicity, 2 astronaut tokens and 1 Ground Control token, all in their color.</li>
@@ -41,7 +41,7 @@ FW.rulebookHTML = function(s){
      <ul><li><b>Food:</b> −1 per player.</li><li><b>Power:</b> +1 from the solar arrays, minus each Power event in its lane.</li><li><b>O₂:</b> minus each O₂ event in its lane and each open hull breach.</li><li><b>H₂O:</b> minus each H₂O event in its lane.</li></ul>
      Food, O₂ or H₂O in <b class="rbo">orange (6–12)</b>: everyone loses 1 health. In <b class="rbr">red (1–5)</b>: everyone loses 2. Power in orange makes O₂ and H₂O drop 1 more; in red, 2 more. Then add 1 Publicity to the Video Camera, and add anything your built upgrades collect.</li>
    <li><b>Reset.</b> A launched rocket docks at the Docking Bay. Take back your tokens (tokens in the Airlock stay${alien?', and so does a token in the Brig':''}). The first-player token passes clockwise.</li></ol>
-   <p><b>After round 3 of each phase:</b> check funding (see Funding). The robot returns to its dock. ${alien?'A token in the Brig is sent home. ':''}Everyone draws or discards back to 3 cards (not after Phase III: the game is over).</p>`],
+   <p><b>After the last round of each phase</b>${r.C11?' (round 2 in Phase I, round 3 after that)':' (round 3)'}<b>:</b> check funding (see Funding). The robot returns to its dock. ${alien?'A token in the Brig is sent home. ':''}Everyone draws or discards back to 3 cards (not after Phase III: the game is over).</p>`],
   ['events','Event cards', `${vign('o2_leak')}<p>Every event card does two jobs: its picture side is an <b>event</b> that can hit the station, and its colored strip is an <b>order</b> for cubes (see Getting cubes).</p>
    <ul><li><b>Ongoing breakdowns</b> (leaks, shorts, solar damage) go in the lane beside the room they hit: the O₂ Regulator, the H₂O Regulator, or the Space Walk for Power. Each one drains its track every round until someone fixes it. Cards cascade in the lane so every card's bubbles stay visible: the pink bubble is what it drains, the blue bubble is what it costs to fix.</li>
    <li><b>Hull breaches</b> open a numbered hatch. An open breach drains O₂ every round until someone patches it.</li>

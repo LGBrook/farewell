@@ -32,7 +32,7 @@ function drawCard(s){
 const UNLOAD_PICK = 3;   // cubes per pick when unloading (rulebook: 2)
 function capacity(s){ return 20 + (s.upgrades.includes('rocket')?5:0); }
 function rocketLoad(s){ return sumVals(s.rocket.cargo); }
-function goal(s, phase){ return FW.DIFFICULTY[s.difficulty].goals[phase-1]; }
+function goal(s, phase){ return FW.goals(s)[phase-1]; }
 function engineerDiscountOk(p){ return p.character==='engineer'; }
 
 // Cost of an upgrade for a player, with C4 and Engineer applied. Returns {R, cubes:{...}}
@@ -878,7 +878,7 @@ function reset(s){
   s.startPlayer = (s.startPlayer+1) % s.players.length;
   cstep(s, {k:'tokens', g:'tokens', title:'Tokens come home', text:`Every token returns (Airlock and Brig stay). ${s.players[s.startPlayer].name} is the new first player.`});
   s.round++;
-  if(s.round>3) phaseEnd(s); else beginRound(s);
+  if(s.round>FW.roundsIn(s)) phaseEnd(s); else beginRound(s);
 }
 function phaseEnd(s){
   s.step = 'phaseEnd';
@@ -889,7 +889,7 @@ function phaseEnd(s){
     const cow = s.players.findIndex(p=>p.role==='coward');
     return gameOver(s, 'funding', `Funding fell short of $${g*100}M. The mission is cancelled.${cow>=0?` ${pname(s,cow)} was the Coward and wins!`:''}`);
   }
-  const lastRound = `${s.phase}.3`;
+  const lastRound = `${s.phase}.${FW.roundsIn(s)}`;
   if(!(s.robot.holder!=null && s.robot.takenRound===lastRound)) { if(s.robot.holder!=null) log(s, 'The robot returns to its dock.'); s.robot = {holder:null, ready:false, usedThisRound:false, takenRound:null}; }
   if(s.brig){ s.players[s.brig.player].sentHome++; log(s, `${pname(s,s.brig.player)}'s locked-in token is sent home.`, 'bad'); s.brig = null; }
   s.players.forEach((p,i)=>{ p.phaseBonus = 0;

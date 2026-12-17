@@ -309,12 +309,12 @@ function gameShell(){
 }
 // phases and rounds tracker: GC main screen, and also across the top of the window (Shawna, Dec 16)
 function phaseTrack(s){
-  const G = FW.GC7 || {icons:{}}; const goals = FW.DIFFICULTY[s.difficulty].goals; const evN = p => FW.eventsPerRound(s, p);
-  return [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${[1,2,3].map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span><span class="gl">goal <em>${FW.money(goals[p-1])}</em></span><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
+  const G = FW.GC7 || {icons:{}}; const goals = FW.goals(s); const evN = p => FW.eventsPerRound(s, p);
+  return [1,2,3].map(p=>`<span class="ph2 ${s.phase===p?'cur':''}"><b>Phase ${['I','II','III'][p-1]}</b><span class="pp">${Array.from({length:FW.roundsIn(s,p)},(_,k)=>k+1).map(rd=>{ const done = p<s.phase||(p===s.phase&&rd<s.round), cur = p===s.phase&&rd===s.round; return `<i class="${done?'done':''} ${cur?'cur':''}" title="Phase ${p}, round ${rd}${cur?' (now)':done?' (done)':''}"></i>`; }).join('')}</span><span class="gl">goal <em>${FW.money(goals[p-1])}</em></span><span class="evchip" title="Event cards that hit the station each round in Phase ${['I','II','III'][p-1]} (${FW.DIFFICULTY[s.difficulty].name})">${G.icons.card12||''}${evN(p)}</span></span>`).join('');
 }
 function topbar(s, pr){
   const step = s.over ? 'Game over' : s.step==='events' ? 'Events: everyone secretly submits a card' : s.step==='actions' ? `Actions: ${esc(s.players[s.turn].name)}’s turn` : s.step;
-  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(3,s.round)}">${phaseTrack(s)}</span><span class="st">${step}</span></div>
+  return `<div class="tb-left"><b class="logo">FAREWELL</b><span class="ph tbph" title="Phase ${['I','II','III'][s.phase-1]||'III'}, round ${Math.min(FW.roundsIn(s),s.round)}">${phaseTrack(s)}</span><span class="st">${step}</span></div>
   <div class="tb-right"><span class="chip" title="Shared crew funding / this phase's goal">Crew funding ${FW.money(s.funding)} of ${FW.money(H.goal(s,Math.min(3,s.phase)))} goal</span>
    ${FW.net.on?`<button class="chip online" id="b-seats" title="Game code, link and seats">Online · ${esc(FW.net.code)} · you: ${FW.net.mySeats.map(i=>esc(s.players[i].name)).join(', ')||'watching'}</button>`:''}${FW.net.on?`<button class="ghost sm chatbtn" id="b-chat" aria-pressed="${chatUI.open?'true':'false'}">Chat${chatUI.unread?`<span class="cbadge">${chatUI.unread}</span>`:''}</button>`:''}${FW.net.on&&FW.net.mySeats.length&&FW.PUSH&&FW.PUSH.worker?`<button class="ghost sm" id="b-alerts" title="Get a notification when it’s your turn">${s.pushEp&&FW.net.mySeats.every(i=>s.pushEp[i])&&(()=>{ try{ return localStorage.getItem('fw-alerts'); }catch(e){ return null; } })()?'Alerts on':'Turn alerts'}</button>`:''}<button class="ghost sm" id="b-undo" title="Undo last move" ${FW.net.on&&!app.draft?'hidden':''}>Undo</button><button class="ghost sm" id="b-rules">Rules</button><button class="ghost sm" id="b-settings">Game settings</button><button class="ghost sm" id="b-help">Help</button><button class="ghost sm" id="b-sound" aria-pressed="${app.settings.sound&&app.settings.sound.on?'true':'false'}">${app.settings.sound&&app.settings.sound.on?'Sound on':'Sound off'}</button><button class="ghost sm" id="b-menu">Menu</button></div>`;
 }
@@ -357,7 +357,7 @@ function gcPanel(s){
       <span class="gin"><span class="thead"><span class="ticon" style="background:${g.color}">${g.icon}</span><b>${esc(g.name)}</b></span>
       <span class="formula">${g.formula}</span>${ut}${extra}
       <span class="spot" style="border-color:${g.color}">${occ(sp)}</span></span>${closed(sp)?'<span class="closedtag">Closed this round</span>':''}</button>`; };
-  const goals = FW.DIFFICULTY[s.difficulty].goals;
+  const goals = FW.goals(s);
   const top = Math.max(15, goals[2], s.funding);   // track grows if the crew goes past $1.5B
   let cells=''; for(let v=1; v<=top; v++){ const gi = goals.indexOf(v);
     cells += `<div class="fc2 ${gi>=0?'goal':''} ${s.funding===v?'on':''} ${s.funding>v?'past':''}" title="${FW.money(v)}${gi>=0?` (Phase ${['I','II','III'][gi]} goal)`:''}">${s.funding===v?'<span class="now">NOW</span>':''}${v}</div>`; }
@@ -1069,7 +1069,7 @@ function showSettings(){
   const s = app.s;
   modal(`<h2>Game settings</h2><div class="diffbox"><span>Difficulty</span><b>${FW.DIFFICULTY[s.difficulty].name}</b><small>${FW.DIFFICULTY[s.difficulty].label} This game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} events per round in Phases I / II / III.</small></div>
     <ul class="rl">${FW.RULES.map(r=>`<li class="${s.rules[r.id]?'on':'off'}"><b>${r.id} ${r.name}: ${s.rules[r.id]?'on':'off'}</b><small>${r.desc}</small></li>`).join('')}</ul>
-    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After round 3: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
+    <h3>Round</h3><ol><li><b>Events</b>: draw 1, secretly submit 1; phase + ${FW.DIFFICULTY[s.difficulty].eventsExtra}${s.rules.C8&&FW.PLAYER_EVENTS[s.players.length]?` ${FW.PLAYER_EVENTS[s.players.length]>0?'+':'−'} ${Math.abs(FW.PLAYER_EVENTS[s.players.length])} (${s.players.length} players)`:''} are revealed (this game: ${[1,2,3].map(p=>FW.eventsPerRound(s,p)).join(' / ')} by phase).</li><li><b>Actions</b>: place tokens one at a time, starting with the first player.</li><li><b>Upkeep</b>: Food −players, Power +1, ongoing events and holes drain, then each track’s color zone hurts.</li><li><b>Reset</b>: rocket moves, tokens return, first player passes. After the last round of a phase${s.rules.C11?' (round 2 in Phase I)':''}: funding check, ${s.rules.C2?'':'Brig token sent home, '}hands to 3 (not at the end of the game).</li></ol>`, {cls:'wide'});
 }
 // ---------- table chat for online games (Shawna, Dec 16) ----------
 const chatUI = {open:false, seen:0, unread:0, as:null};
@@ -1158,7 +1158,7 @@ function showMenu(){
 const TOUR = [
  {sel:'#topbar', text:'Welcome to Farewell. The top bar shows the phase, round, what is happening now, and how close the crew is to this phase’s funding goal.'},
  {sel:'.tracks', text:'Life support. Food, Power, O₂ and H₂O drop every round. In orange (6–12) everyone loses 1 health each round; in red, 2. Power that runs low drains O₂ and H₂O too.'},
- {sel:'.mainscr', text:'Ground Control’s main screen shows the three phases of three rounds and the crew’s shared funding. At the end of each phase funding must reach the gold goal, or the mission is cancelled.'},
+ {sel:'.mainscr', text:'Ground Control’s main screen shows the three phases and their rounds and the crew’s shared funding. At the end of each phase funding must reach the gold goal, or the mission is cancelled.'},
  {sel:'#dock', text:'Each round starts with events: everyone secretly submits one card from their hand, and a few are drawn at random. Some hurt the station; some help.'},
  {sel:'[data-space="o2"]', text:'Ongoing breakdowns stack next to the system they hit, like this O₂ Regulator. Pay the cubes shown on a card to fix it and score a repair.'},
  {sel:'#gc', text:'Ground Control. Each player has one Ground Control token per round: lobby Congress for funding, order food, take the robot or draw an order card. The rocket brings your orders.'},
