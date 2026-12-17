@@ -4,6 +4,18 @@ import json, re, unicodedata, pathlib
 ROOT = pathlib.Path(__file__).parent
 ART = pathlib.Path('/mnt/project-files/app/design/art')
 
+
+def candy_rocket(K, rk):
+    """Shawna's pick Dec 17: the 66 mm Candy rocket (design rocket-candy-66.svg, viewBox in mm, 98 x 144 incl. fins).
+    Same 4x5 slots (9.5 mm pitch) + food well; board notches still use the old slim outline until the GC redesign."""
+    import re
+    svg = (ART.parent / 'rocket-candy-66.svg').read_text()
+    svg = re.sub(r'<metadata>.*?</metadata>', '', svg, flags=re.S).replace(' xmlns:c2pa="http://c2pa.org/manifest"', '')
+    svg = re.sub(r'stroke-width="([\d.]+)"', lambda m: f'stroke-width="{float(m.group(1))/2.2:.2f}"', svg)   # strokes were tuned for 3 px/mm
+    svg = re.sub(r'width="98" height="144"', f'width="{98*K:.1f}" height="{144*K:.1f}"', svg, count=1)
+    rk.update({'W': 98 * K, 'H': 144 * K, 'slot': 9.5 * K, 'cube': 8 * K, 'cargoTop': 40.05 * K, 'foodTop': 89.5 * K, 'food': 10 * K, 'art': svg, 'candy': True})
+    return rk
+
 def norm(name):
     name = unicodedata.normalize('NFKD', name.replace('₂', '2').replace('\\u2082', '2')).lower()
     return re.sub(r'[^a-z0-9]+', '', name)
@@ -77,6 +89,7 @@ def build_board7():
     ns3 = {'R': icons.ROCKET, 'rocket_d': icons.rocket_d, 'U_MM': icons.U_MM, 'tsym': icons.tsym}
     exec(compile(ast.Module(body=[fn], type_ignores=[]), 'rocket3', 'exec'), ns3)
     rk['art'] = ns3['rocket_piece_svg'](K, True, True)
+    candy_rocket(K, rk)
     up_icon = icons.icon('gear', 12, '#C9BCF5'); up_icon_built = icons.icon('gear', 12, '#1B1500')
     data = {'spaces': spaces, 'tracks': tracks, 'legend': legend, 'purposes': purposes, 'dock': data_dock, 'rocket': rk, 'up': up_icon, 'upBuilt': up_icon_built, 'up18': icons.icon('gear', 18, '#FFFFFF'), 'sym': {k: icons.tsym(t, 16) for k, t in (('H₂O', 'H₂O'), ('O₂', 'O₂'), ('Power', 'Power'), ('Food', 'Food'))}}
     return 'globalThis.FW = globalThis.FW || {}; FW.BOARD7 = ' + json.dumps(data, ensure_ascii=False) + ';'
@@ -145,6 +158,7 @@ def build_board8():
     exec(compile(ast.Module(body=[fn], type_ignores=[]), 'rocket3', 'exec'), ns3)
     rk = {'k': PX, 'W': W_, 'H': H_, 'slot': R['slot'] * PX, 'cube': R['cube'] * PX, 'cols': R['cols'], 'rows': R['rows'],
           'cargoTop': R['cargo_top'] * PX, 'foodTop': R['food_top'] * PX, 'food': R['food_h'] * PX, 'art': ns3['rocket_piece_svg'](PX, True, True)}
+    candy_rocket(PX, rk)
     gl = [{'color': g['color'], 'icon': icons.icon(g['icon'], 13, '#FFFFFF'), 'text': g['label']} for g in groups.values()]
     data = {'W': W, 'H': H, 'card': L['card'], 'rooms': rooms_, 'lanes': L['lanes'], 'eva': L['eva_frame'], 'hatches': L['hatches'],
             'tracks': L['tracks'], 'spaces': sp, 'upf': upf, 'bg': bg, 'dock': dock, 'rocket': rk, 'groups': gl,
