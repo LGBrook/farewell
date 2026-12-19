@@ -164,9 +164,18 @@ function revealEvents(s){
   s.revealed = shown;
   s.flags.roundTokenDelta = 0;
   log(s, `Events revealed: ${shown.map(id=>ev(id).title).join(', ')}.`, 'event');
-  shown.forEach(id => resolveEvent(s, id));
+  // Shawna (Dec 19): the app shows the station as it was before the flip, then plays each card's effect in turn;
+  // evfx keeps a small picture of the board before and after every card (display only, no effect on play)
+  s.evfx = {key:`${s.phase}.${s.round}`, pre:evSnap(s), steps:[]};
+  shown.forEach(id => { const L = s.log.length; resolveEvent(s, id); s.evfx.steps.push({id, text:s.log.slice(L).map(l=>l.text).join(' '), snap:evSnap(s)}); });
   s.step = 'actions';
   setupActions(s);
+}
+function evSnap(s){
+  return {tracks:Object.assign({}, s.tracks), funding:s.funding, holes:Object.assign({}, s.holes),
+    stacks:{o2:s.stacks.o2.slice(), h2o:s.stacks.h2o.slice(), solar:s.stacks.solar.slice()},
+    closed:Object.assign({}, s.flags.closed), robot:Object.assign({}, s.robot), upgradeRow:s.upgradeRow.slice(),
+    players:s.players.map(p=>({health:p.health, R:p.R, P:p.P}))};
 }
 function resolveEvent(s, id){
   const e = ev(id);
@@ -379,7 +388,10 @@ function apply(s, m){
   if(m.type==='ident'){   // a player picks their own animal and name after joining (Shawna, Dec 19); no effect on play
     const p = s.players[m.player]; if(!p) return 'No such seat.';
     if(m.color!=null){ if(!FW.COLORS.some(c=>c.id===m.color)) return 'Unknown crew colour.';
-      if(s.players.some((q,j)=>j!==m.player && q.color===m.color)) return 'Someone else already has that animal.'; p.color = m.color; }
+      const j = s.players.findIndex((q,k)=>k!==m.player && q.color===m.color);
+      if(j>=0 && s.players[j].picked) return 'Someone else already has that animal.';
+      if(j>=0) s.players[j].color = p.color;   // an open place nobody has joined yet just gets the animal you gave up
+      p.color = m.color; }
     if(m.name!=null){ const nm = String(m.name).replace(/[<>&"]/g,'').trim().slice(0,20); if(!nm) return 'Type a name.'; p.name = nm; }
     p.picked = true; return null;
   }

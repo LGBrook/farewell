@@ -1084,3 +1084,17 @@ h3 small{font-weight:500;opacity:.7;font-size:12px}
 .screen2.b2 .lob small{font-size:10px;line-height:1.25}
 .alnote{display:flex;flex-direction:column;gap:2px;margin-left:4px;align-self:center}
 .alnote .altag{position:static;transform:none;margin:0;font-size:10px;padding:1px 7px}
+
+/* Dec 19 (Shawna): events resolve one at a time after the flip; cards sit small at the top so the board shows */
+#evlayer.res .evdim{background:rgba(5,10,22,.12);transition:background .5s}
+#evlayer.res{pointer-events:none}
+#evlayer.res .evbtns,#evlayer.res .rcard{pointer-events:auto}
+#evlayer.res .evtitle{top:210px;left:420px;right:auto;width:760px;background:rgba(8,16,34,.94);border:2px solid #FFD66B;border-radius:16px;padding:12px 18px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#evlayer.res .evtitle b{font-size:24px}
+#evlayer.res .evtitle span{font-size:18px;color:#fff;line-height:1.35}
+#evlayer.res #evcap b{display:block;font-family:var(--head);font-size:22px;color:#FFD66B;margin-bottom:4px}
+#evlayer.res .evbtns{top:auto;bottom:24px;justify-content:flex-end;right:60px;left:auto}
+.rcard.now{z-index:5}
+.rcard.now .face.front{filter:drop-shadow(0 0 0 #FFD66B) drop-shadow(0 0 14px #FFD66B)}
+.rcard.past{opacity:.55}
+#evlayer.res .evdeck,#evlayer.res .evdisc,#evlayer.res .rcard.gone{opacity:0;transition:opacity .4s}
