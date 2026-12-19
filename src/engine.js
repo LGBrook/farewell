@@ -106,7 +106,7 @@ FW.newGame = function(opts){
   const rules = {}; FW.RULES.forEach(r => rules[r.id] = !!(opts.rules||{})[r.id]);
   rules.C1 = true; // base game always
   const s = {
-    version:1, walkV: [2,3].includes(opts.walkV) ? opts.walkV : 1, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
+    version:1, walkV: [2,3].includes(opts.walkV) ? opts.walkV : 1, fixV: opts.fixV===1 ? 1 : 0, rng:(opts.seed>>>0) || ((Date.now()*2654435761)>>>0), rules, difficulty: opts.difficulty||'normal',
     phase:1, round:1, step:'events', startPlayer:0, turn:0, log:[], over:null,
     tracks:{}, funding:0, deck:[], discard:[], orders:[], gcSupply:{R:0,P:0},
     upgradeDeck:[], upgradeRow:[], upgrades:[], patchCards:{},
@@ -195,7 +195,7 @@ function resolveEvent(s, id){
     case 'eachGainCube': alive.forEach(i => s.queue.push({type:'gainCube', player:i, why:e.title})); break;
     case 'eachLoseCube': alive.forEach(i => { if(sumVals(s.players[i].res)>0) s.queue.push({type:'loseCube', player:i, why:e.title}); }); break;
     case 'eachDiscard2': alive.forEach(i => { const p=s.players[i]; if(p.hand.length>2) s.queue.push({type:'discard', player:i, count:2, why:e.title, private:true}); else if(p.hand.length){ s.discard.push(...p.hand.splice(0)); } }); log(s, `${e.title}: everyone discards 2 cards.`, 'bad'); break;
-    case 'squabbles': s.flags.squabbles = true; log(s, `${e.title}: no one may use a space next to another player’s token this round.`, 'bad'); break;
+    case 'squabbles': s.flags.squabbles = true; log(s, s.fixV>=1 ? `${e.title}: nobody may share an action space with another player this round.` : `${e.title}: no one may use a space next to another player’s token this round.`, 'bad'); break;
     case 'airlockBroken': s.flags.closed.airlock = true; s.flags.airlockBroken = true; if(s.airlock.length){ log(s, `${e.title}: everyone in the airlock is pulled out and loses that token this round.`, 'bad'); s.airlock = []; } else log(s, `${e.title}: the airlock is closed this round.`, 'bad'); break;
     case 'newUpgrades': { const fresh = s.upgradeDeck.splice(0,4); if(fresh.length){ s.upgradeDeck.push(...s.upgradeRow); s.upgradeRow = fresh; } log(s, `${e.title}: 4 new upgrades are on offer.`, 'good'); break; }
     case 'surge': s.flags.surgeFor = s.gcSeat!=null ? s.gcSeat : s.startPlayer; log(s, `${e.title}: ${pname(s,s.flags.surgeFor)} gets an extra Ground Control action this round.`, 'good'); break;
@@ -288,7 +288,11 @@ function spaceWhy(s, sp, i, kind){
   if(sp==='capsule' && rule(s,'C2')) return 'The Crew Capsule is part of the Alien expansion.';
   if(sp.startsWith('hole')){ if(!s.holes[+sp.slice(4)]) return 'This hatch is sealed.'; }
   if(occupants(s,sp).length >= slotsFor(s,sp)) return 'Full.';
-  if(s.flags.squabbles && STATION.includes(sp)){
+  // Petty Squabbles. Games from Dec 19 on (fixV 1, Shawna after game A944M): you can't share an action space with another
+  // player this round. Older games keep the first version (no space next to another player's token).
+  if(s.flags.squabbles && s.fixV>=1){
+    if(occupants(s,sp).some(o=>o.player!==i)) return 'Petty Squabbles: someone else is already on this action this round.';
+  } else if(s.flags.squabbles && STATION.includes(sp)){
     const near = NEIGHBORS[sp]||[];
     if(near.some(n=>occupants(s,n).some(o=>o.player!==i))) return 'Petty Squabbles: another player is in a room next door.';
   }
@@ -371,6 +375,13 @@ function apply(s, m){
     s.pushEp = s.pushEp || {}; const ep = String(m.ep||'').slice(0, 800);
     if(ep && !/^https:\/\//.test(ep)) return 'Bad address.';
     if(ep) s.pushEp[m.player] = ep; else delete s.pushEp[m.player]; return null;
+  }
+  if(m.type==='ident'){   // a player picks their own animal and name after joining (Shawna, Dec 19); no effect on play
+    const p = s.players[m.player]; if(!p) return 'No such seat.';
+    if(m.color!=null){ if(!FW.COLORS.some(c=>c.id===m.color)) return 'Unknown crew colour.';
+      if(s.players.some((q,j)=>j!==m.player && q.color===m.color)) return 'Someone else already has that animal.'; p.color = m.color; }
+    if(m.name!=null){ const nm = String(m.name).replace(/[<>&"]/g,'').trim().slice(0,20); if(!nm) return 'Type a name.'; p.name = nm; }
+    p.picked = true; return null;
   }
   if(m.type==='flow'){   // switch an older game to the one-window spacewalk (only between spacewalks)
     if(s.walk || s.queue.some(q=>/^walk/.test(q.type))) return 'A spacewalk is still going on.';

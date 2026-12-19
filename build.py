@@ -19,7 +19,16 @@ def candy_rocket(K, rk):
     rk.update({'W': G['W'] * K, 'H': G['H'] * K, 'slot': sg['pitch'] * K, 'cube': sg['cube'] * K, 'cargoTop': sg['y'] * K,
                'foodTop': fd['y'] * K, 'food': fd['h'] * K, 'art': svg, 'tip': G['tip'][1] * K,
                'd': IC.rocket_d(K, G['W'] * K / 2, G['tip'][1] * K), 'half': IC.ROCKET['half'] * K, 'nose': IC.NOSE_DEPTH * K,
-               'finbot': finbot * K})
+               'finbot': finbot * K, 'x0': sg['x'] * K})
+    # Improved Rocket upgrade (Shawna, Dec 19): a second physical rocket, same footprint, 5 x 5 = 25 cargo squares
+    G25 = _j.loads((ART.parent / 'rocket-mid-52-25.json').read_text())
+    s25 = (ART.parent / 'rocket-mid-52-25.svg').read_text()
+    s25 = re.sub(r'<metadata>.*?</metadata>', '', s25, flags=re.S).replace(' xmlns:c2pa="http://c2pa.org/manifest"', '')
+    s25 = re.sub(r'<svg([^>]*?) width="[\d.]+" height="[\d.]+"', lambda m: f'<svg{m.group(1)} width="{G25["W"]*K:.1f}" height="{G25["H"]*K:.1f}"', s25, count=1)
+    s25 = s25.replace('id="r52x"', 'id="r52x-%d"' % round(K*10)).replace('url(#r52x)', 'url(#r52x-%d)' % round(K*10))
+    g5 = G25['slot_grid']
+    rk['big'] = {'art': s25, 'slot': g5['pitch'] * K, 'cube': g5['cube'] * K, 'cargoTop': g5['y'] * K, 'x0': g5['x'] * K, 'cols': g5['cols'], 'rows': g5['rows']}
+    rk['cols'], rk['rows'] = 4, 5
     return rk
 
 def norm(name):
