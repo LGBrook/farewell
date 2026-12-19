@@ -173,7 +173,7 @@ function setupScreen(){
         <label class="sw"><input type="checkbox" id="hide" checked><span><b>Pass-and-play privacy</b><small>Hide hands and roles until each player taps in.</small></span></label>
       </section>
     </div>
-    <div class="go"><button class="primary big" id="start">Start mission</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button><button class="ghost" id="setup-rb">Rulebook</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
+    <div class="go"><button class="primary big" id="start">Start offline game</button>${FW.net.available()?'<button class="primary" id="online">Create online game</button><button class="ghost" id="join">Join online game</button>':''}<button class="ghost" id="tut">How to play</button><button class="ghost" id="setup-rb">Rulebook</button>${saved&&saved.s&&!saved.s.over?'<button class="ghost" id="resume">Resume saved game</button>':''}</div>
     <p class="fine">Crew names are placeholders. Prototype • one device, pass-and-play • stand-in art • online and turn-by-turn play come next.</p>
   </div>`;
   let n = 4;
@@ -280,29 +280,35 @@ function lobbyModal(){
   const s = N.state || app.s;
   const players = s ? s.players : N.game.opts.players;
   const link = N.link(N.code);
+  const seats = N.game.seats||{};
+  const open = players.map((p,i)=>i).filter(i=>!seats[i]);
   const m = modal(`<div id="lobby"><h2>Online game ${esc(N.code)}</h2>
-    <p>Send this link to the other players. Everyone opens it, takes a seat, then picks their own animal and name. Play from your own phone or computer, live or one turn at a time. Several people can share one device: take more than one seat here and the game hides each hand until that player taps “I’m …”.</p>
+    <p>Send this link to the other players. Everyone opens it, taps <b>Join the game</b>, then picks their own animal and name. Play from your own phone or computer, live or one turn at a time. Several people can share one device: tap <b>Add another player here</b> for each extra person, and the game hides each hand until that player taps “I’m …”.</p>
     <div class="linkrow"><input readonly value="${esc(link)}" id="lk"><button class="ghost" id="lcopy">Copy link</button></div>
-    <ul class="seats">${players.map((p,i)=>{ const st = (N.game.seats||{})[i]; const mine = st && st.uid===N.uid; const hex = FW.COLORS.find(c=>c.id===p.color).hex; const gcs = p.gcSeat;
-      return `<li style="--pc:${hex}">${FW.meeple(hex,28,p.name)}<span class="sname"><b>${esc(p.name)}</b><small>Seat ${i+1}${gcs?' · Ground Control player':` · ${FW.COLORS.find(c=>c.id===p.color).animal}`}</small></span>${presTag(i)}${mine?`<button class="ghost sm" data-ident="${i}">Change animal / name</button><button class="ghost sm" data-rel="${i}">Leave seat</button>`:st?'':`<button class="primary sm" data-claim="${i}">Take seat</button>`}</li>`; }).join('')}</ul>
+    <ul class="seats">${players.map((p,i)=>{ const st = seats[i]; if(!st) return ''; const mine = st.uid===N.uid; const hex = FW.COLORS.find(c=>c.id===p.color).hex; const gcs = p.gcSeat;
+      return `<li style="--pc:${hex}">${FW.meeple(hex,28,p.name)}<span class="sname"><b>${esc(p.name)}</b><small>${gcs?'Ground Control player':FW.COLORS.find(c=>c.id===p.color).animal}</small></span>${presTag(i)}${mine?`<button class="ghost sm" data-ident="${i}">Change animal / name</button><button class="ghost sm" data-rel="${i}">Leave</button>`:''}</li>`; }).join('')}
+      ${open.length?`<li class="openseats"><span class="sname"><b>${open.length} ${open.length===1?'place':'places'} still open</b><small>Waiting for ${open.length===1?'one more player':open.length+' more players'}</small></span></li>`:''}</ul>
     <p class="fine">● here now = their game page is open. ○ away = they closed it or their phone went to sleep; they can come back with the link any time.${N.presenceErr?' (Live “here now” needs the updated Firestore rules; until then you see who has joined.)':''}</p>
-    <div class="choices"><button class="primary" id="lgo" ${N.mySeats.length?'':'disabled'}>${N.mySeats.length?'Go to the game':'Take a seat to play'}</button><button class="ghost" id="lwatch">Just watch</button></div>
+    <div class="choices">${open.length?`<button class="${N.mySeats.length?'ghost':'primary'}" id="ljoin">${N.mySeats.length?'Add another player here':'Join the game'}</button>`:''}${N.mySeats.length?'<button class="primary" id="lgo">Go to the game</button>':''}<button class="ghost" id="lwatch">Just watch</button></div>
     <p class="fine">Online games can’t be undone. Hidden cards are hidden on screen, but this is a friendly-play prototype: a determined player could peek with developer tools.</p></div>`, {cls:'wide', nomin:true});
   $('#lcopy',m).onclick = () => { const i = $('#lk',m); i.select(); try{ navigator.clipboard.writeText(link).then(()=>toast('Link copied.'), ()=>{ document.execCommand('copy'); toast('Link copied.'); }); }catch(e){ document.execCommand('copy'); toast('Link copied.'); } };
-  $$('[data-claim]',m).forEach(b=>b.onclick=()=>{ b.disabled = true; const i = +b.dataset.claim;
-    app.identAfter = i;
-    N.claim(i, players[i].name).catch(e=>{ app.identAfter = null; toast(e.message==='taken'?'Someone just took that seat.':'Could not take the seat: '+e.message,'bad'); b.disabled=false; }); });
+  // Shawna (Dec 19): no seat-with-an-animal step; Join takes the next open place and goes straight to choosing animal + name
+  const jb = $('#ljoin',m); if(jb) jb.onclick = () => { jb.disabled = true;
+    const tryClaim = () => { const free = players.map((p,i)=>i).filter(i=>!(N.game.seats||{})[i]); if(!free.length){ toast('The game is full.','bad'); return lobbyModal(); }
+      const i = free[0]; app.identAfter = i;
+      N.claim(i, players[i].name).catch(e=>{ app.identAfter = null; if(e.message==='taken') return tryClaim(); toast('Could not join: '+e.message,'bad'); jb.disabled=false; }); };
+    tryClaim(); };
   $$('[data-rel]',m).forEach(b=>b.onclick=()=>N.release(+b.dataset.rel));
   $$('[data-ident]',m).forEach(b=>b.onclick=()=>identModal(+b.dataset.ident, true));
-  $('#lgo',m).onclick = () => { closeModal(); app.viewer = null; render(); };
+  const lg = $('#lgo',m); if(lg) lg.onclick = () => { closeModal(); app.viewer = null; render(); };
   $('#lwatch',m).onclick = () => { closeModal(); render(); };
 }
 // pick your animal (any one nobody else has) and name; sent as an 'ident' move so every device sees it
 function identModal(i, back){
   const s = (FW.net.on && FW.net.state) || app.s; if(!s) return; const p = s.players[i]; if(!p) return;
   let pick = p.color;
-  const m = modal(`<h2 data-keep>Choose your animal and name</h2><p>Seat ${i+1}. Your animal is your colour on the board. Taken ones show who has them.</p>
-    <div class="animals">${FW.COLORS.map(c=>{ const j = s.players.findIndex(q=>q.color===c.id); const taken = j>=0 && j!==i;
+  const m = modal(`<h2 data-keep>Choose your animal and name</h2><p>Your animal is your colour on the board. Taken ones show who has them.</p>
+    <div class="animals">${FW.COLORS.map(c=>{ const j = s.players.findIndex(q=>q.color===c.id); const taken = j>=0 && j!==i && (!FW.net.on || s.players[j].picked);
       return `<button class="anim ${c.id===pick?'on':''}" data-col="${c.id}" ${taken?'disabled':''} style="--pc:${c.hex}">${FW.meeple(c.hex,40,c.crew)}<b>${c.animal}</b><small>${taken?esc(s.players[j].name):c.name}</small></button>`; }).join('')}</div>
     <label class="namefield">Your name <input id="id-name" maxlength="20" value="${esc(p.name)}"></label>
     <div class="choices">${back?'<button class="ghost" id="id-back">Back</button>':''}<button class="primary" id="id-ok">Save</button></div>`, {cls:'wide', nomin:true});
@@ -328,19 +334,22 @@ function render0(){
   if(ck && ck!==app.lastChime && !s.over && !remote(who)){ app.lastChime = ck; FW.sound.chime(); if(FW.net.on && document.hidden) bgNotify(s, pr, who); }
   if(FW.net.on){ const mine = who!=null && !remote(who) && !s.over; document.title = (mine?'● Your turn · ':'')+'Farewell'; }
   if(!$('#game')){ $('#app').innerHTML = gameShell(); window.scrollTo(0,0); }
-  $('#topbar').innerHTML = topbar(s, pr);
-  $('#boardwrap .scaler').innerHTML = FW.boardHTML(s) + submitPile(s);
-  $('#players').innerHTML = s.players.map((p,i)=>playerCard(s,p,i,who)).join('');
-  $('#gc').innerHTML = gcPanel(s);
-  $('#upgrades').innerHTML = `<div class="phead"><span class="mhead2"><span class="ticon" style="background:#7B61C9">${(FW.BOARD7||{}).up18||''}</span><span><h3>Upgrade market</h3><small>4 face up. Build one at the Control Panel; refill from the deck after a build.</small></span></span><button class="ghost sm" id="b-hideupg">${app.settings.upgHidden?'Show':'Hide'}</button></div><div class="row" ${app.settings.upgHidden?'hidden':''}>${s.upgradeRow.map((id,k)=>FW.upgradeCard(id,s,meP(s,who),{cls:'sm'})).join('')}</div>${s.upgrades.length?`<div class="built">Built (each sits on the room it improves; hover the gear on the board): ${s.upgrades.map(id=>esc(H.upg(id).name)).join(', ')}</div>`:''}`;
+  const rk = `${s.phase}.${s.round}`;
+  const revealDue = s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !(app.draft && app.draft.ready);
+  if((revealDue || app.revealing) && s.evfx && s.evfx.key===rk){ if(!app.ev || app.ev.key!==rk) app.ev = {key:rk, i:-1}; }
+  else app.ev = null;
+  const D = evView(s);
+  $('#topbar').innerHTML = topbar(D, pr);
+  $('#boardwrap .scaler').innerHTML = FW.boardHTML(D) + submitPile(s);
+  $('#players').innerHTML = D.players.map((p,i)=>playerCard(D,p,i,who)).join('');
+  $('#gc').innerHTML = gcPanel(D);
+  $('#upgrades').innerHTML = `<div class="phead"><span class="mhead2"><span class="ticon" style="background:#7B61C9">${(FW.BOARD7||{}).up18||''}</span><span><h3>Upgrade market</h3><small>4 face up. Build one at the Control Panel; refill from the deck after a build.</small></span></span><button class="ghost sm" id="b-hideupg">${app.settings.upgHidden?'Show':'Hide'}</button></div><div class="row" ${app.settings.upgHidden?'hidden':''}>${D.upgradeRow.map((id,k)=>FW.upgradeCard(id,s,meP(s,who),{cls:'sm'})).join('')}</div>${s.upgrades.length?`<div class="built">Built (each sits on the room it improves; hover the gear on the board): ${s.upgrades.map(id=>esc(H.upg(id).name)).join(', ')}</div>`:''}`;
   $('#log').innerHTML = s.log.slice(-60).reverse().map(l=>`<div class="l ${l.kind}"><span>${l.r}</span>${esc(l.text)}</div>`).join('');
   if(pr.type==='turn'){ const r = s.players[pr.player].round; const ks = ['astro','gc','robot','air'].filter(k=>r[k]>0); if(!ks.includes(app.token)) app.token = ks[0]||null; }
   fitBoard(); fitGC(); syncLayer();
   wireBoard(); wireZoom();
   // Shawna (Dec 19, game A944M): decisions caused by this round's events (Cabin Fever discards, Found Spare Resources,
   // Innovative Solution) wait until the events have been revealed on the board and Continue is pressed
-  const rk = `${s.phase}.${s.round}`;
-  const revealDue = s.step==='actions' && s.revealed.length && app.seenReveal!==rk && !(app.draft && app.draft.ready);
   app.holdPrompts = !!app.cl || !!(s.cleanup && app.seenCleanup!==s.cleanup.key) || revealDue || !!app.revealing;
   $('#b-hideupg').onclick = () => { app.settings.upgHidden = !app.settings.upgHidden; save(); render(); };
   renderDock(s, pr, who);
@@ -1091,16 +1100,33 @@ function revealOnBoard(s){
   els.forEach((el,i)=>{ const off=(i-(subs-1)/2)*26; if(i<subs) mid(el, PILE.x+off, PILE.y, (i-(subs-1)/2)*5); else mid(el, DECK, PILE.y); });
   const T = [];
   const at = (ms, f) => T.push(setTimeout(f, ms));
-  const finish = () => {
-    T.forEach(clearTimeout); lay.classList.add('done');
-    els.forEach((el,i)=>{ el.classList.add('noanim'); if(i<n){ place(el, rowX(i), 250); el.classList.add('up'); } else { mid(el, DISC, PILE.y); el.classList.add('gone'); } });
-    $('#evcap').textContent = `${n} event${n>1?'s':''} hit the station${P>n?`; ${P-n} card${P-n>1?'s':''} discarded unseen`:''}. Hover a card to read it.`;
+  // Shawna (Dec 19): the board keeps its before-the-events look until the cards are face up; then each card
+  // resolves in turn, small in a row at the top, and the board shows its effect (track grows and ticks, like upkeep)
+  const fx = s.evfx && s.evfx.key===`${s.phase}.${s.round}` && s.evfx.steps.length===n ? s.evfx : null;
+  const RS = .45, rx = i => PILE.x + (i-(n-1)/2)*(W*RS+14);
+  const toRow = () => { lay.classList.add('res'); els.forEach((el,i)=>{ if(i<n){ place(el, rx(i)-W/2, 112-Hh/2, 0, RS); el.classList.add('up'); } else { mid(el, DISC, PILE.y); el.classList.add('gone'); } }); };
+  const done = () => {
+    T.forEach(clearTimeout); T.length = 0; lay.classList.add('done');
+    if(app.ev) app.ev.i = n-1;
+    if(fx){ render(); els.forEach(el=>{ el.classList.add('noanim'); el.classList.remove('now','past'); }); toRow(); }
+    else els.forEach((el,i)=>{ el.classList.add('noanim'); if(i<n){ place(el, rowX(i), 250); el.classList.add('up'); } else { mid(el, DISC, PILE.y); el.classList.add('gone'); } });
+    $('#evcap').textContent = `${n} event${n>1?'s':''} hit the station${P>n?`; ${P-n} card${P-n>1?'s':''} discarded unseen`:''}. ${fx?'Every effect is now on the board. ':''}Hover a card to read it.`;
     $('#ev-skip').hidden = true; const go = $('#ev-go'); go.hidden = false; go.focus();
   };
-  $('#ev-skip').onclick = finish;
+  const step = k => {
+    if(k>=n) return done();
+    const st = fx.steps[k], prev = k ? fx.steps[k-1].snap : fx.pre, e = H.ev(st.id);
+    els.forEach((el,i)=>{ if(i<n){ el.classList.toggle('now', i===k); el.classList.toggle('past', i<k); } });
+    const ongoing = e.kind==='ongoing' || e.kind==='hole';
+    $('#evcap').innerHTML = `<b>${k+1} of ${n} · ${esc(e.title)}</b><span>${esc(st.text || ((e.text||'')+' That choice comes after you press Continue.'))}${ongoing?' It drains at the end of every round, starting this one, until someone fixes it.':''}</span>`;
+    app.ev.i = k; render();
+    const dur = evTicks(prev, st.snap, e, T);
+    T.push(setTimeout(()=>step(k+1), dur));
+  };
+  $('#ev-skip').onclick = done;
   app.revealing = true;
-  $('#ev-go').onclick = () => { lay.classList.add('out'); setTimeout(()=>lay.remove(), 250); app.revealing = false; render(); };
-  if(reduceMotion()) return finish();
+  $('#ev-go').onclick = () => { lay.classList.add('out'); setTimeout(()=>lay.remove(), 250); app.revealing = false; app.ev = null; render(); };
+  if(reduceMotion()) return done();
   // 1. deck card joins the pile
   at(350, ()=>{ FW.sound.fx('card'); mid(els[P-1], PILE.x+(subs/2)*26, PILE.y, 8); });
   // 2. shuffle: gather, jiggle, spread
@@ -1111,7 +1137,36 @@ function revealOnBoard(s){
   at(2150, ()=>{ $('#evcap').textContent = `Drawing ${n} event${n>1?'s':''}…`; els.forEach((el,i)=>{ if(i<n) place(el, rowX(i), 250); else { mid(el, DISC, PILE.y); el.classList.add('gone'); } }); });
   // 4. flip them all together
   at(2900, ()=>{ FW.sound.fx('reveal'); els.forEach((el,i)=>{ if(i<n) el.classList.add('up'); }); });
-  at(3700, finish);
+  at(3700, ()=>{ if(!fx) return done(); toRow(); $('#ev-skip').textContent = 'Skip to the end'; T.push(setTimeout(()=>step(0), 700)); });
+}
+// the board as it was before this round's events (k = -1) or right after card k; display only
+function evView(s){
+  const E = app.ev; if(!E || !s.evfx || s.evfx.key!==E.key) return s;
+  const n = s.evfx.steps.length; if(E.i>=n-1) return s;
+  const S = E.i<0 ? s.evfx.pre : s.evfx.steps[E.i].snap;
+  return Object.assign({}, s, {tracks:S.tracks, funding:S.funding, holes:S.holes, stacks:S.stacks, robot:S.robot, upgradeRow:S.upgradeRow,
+    flags:Object.assign({}, s.flags, {closed:S.closed}), players:s.players.map((p,k)=>Object.assign({}, p, S.players[k]))});
+}
+// show one card's effect: tracks start at their old value and tick to the new one with the symbol grown; returns ms
+function evTicks(a, b, e, T){
+  $$('.tcolumn.focus, .tcolumn.hit').forEach(el=>el.classList.remove('focus','hit'));
+  let ms = 1500, sound = null;
+  const sys = e.kind==='ongoing' ? (e.system==='solar'?'power':e.system) : e.kind==='hole' ? 'o2' : null;
+  ['food','power','o2','h2o'].forEach(k=>{ const x = a.tracks[k], y = b.tracks[k]; const c = $(`.tcolumn[data-track="${k}"]`);
+    if(x===y){ if(k===sys && c) c.classList.add('focus','hit'); return; }
+    setTrackCol(k, x); if(c){ c.classList.add('focus'); if(y<x) c.classList.add('hit'); }
+    const d = Math.abs(y-x), dir = Math.sign(y-x); sound = dir<0?'bad':'good';
+    for(let j=1;j<=d;j++) T.push(setTimeout(()=>{ if(app.revealing){ setTrackCol(k, x+dir*j); FW.sound.fx(dir<0?'place':'good'); } }, 500 + j*220));
+    ms = Math.max(ms, 1300 + d*220); });
+  if(e.kind==='ongoing'){ const lc = $(`.lcard[data-card="${e.id}"]`); if(lc) lc.classList.add('clfocus','hurt'); }
+  if(sys) sound = 'bad';
+  if(e.kind==='hole'){ const h = $(`.hatch.open[data-space="hole${e.hole}"]`); if(h) h.classList.add('clfocus','hurt'); }
+  const pl = $('#players');
+  if(pl) a.players.forEach((p,k)=>{ const q = b.players[k], el = pl.children[k]; if(!el) return;
+    if(q.health!==p.health || q.R!==p.R || q.P!==p.P){ const good = q.health>p.health || q.R>p.R || q.P>p.P; el.classList.add('clfocus', good?'heal':'hurt'); sound = sound || (good?'good':'bad'); } });
+  if(a.funding!==b.funding){ const m = $('#gc .mainscr') || $('#topbar'); if(m) m.classList.add('clfocus', b.funding>a.funding?'heal':'hurt'); sound = sound || (b.funding>a.funding?'good':'bad'); }
+  if(sound) FW.sound.fx(sound);
+  return ms + (sys ? 800 : 0);
 }
 // ---------- end-of-round walkthrough: a written list of the cleanup steps, the current one highlighted,
 // while the board shows each change (track symbol grows, marker slides; players' health drops; rocket moves).
