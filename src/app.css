@@ -323,6 +323,10 @@ ol.help li{margin:6px 0;line-height:1.4}
 .card .have.ok{color:#0E4747;background:#D5F2EE}
 
 #dock.handhidden .hand{display:none}
+.myhand{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px}
+.myhand small{opacity:.75;font-size:13px}
+.peekbtn{display:inline-flex;align-items:center;gap:5px;border-color:var(--pc)}
+.peekbtn.on{background:var(--pc);color:#0B1426}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .phead h3{margin:0}
 #upgrades .row{margin-top:8px}

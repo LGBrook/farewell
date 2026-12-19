@@ -551,9 +551,37 @@ function snapTo(k){
   const target = k==='gc' ? $('#gc') : k==='air' ? ($('[data-tile="walk"]')||$('#boardwrap')) : $('#boardwrap');
   if(target) target.scrollIntoView({behavior: reduceMotion()?'auto':'smooth', block: k==='air'?'center':'start'});
 }
+// Shawna (Dec 19): players can see their own hand at all times, not only on their turn. When the dock shows
+// something else (waiting for another player, the round summary, a decision), your hand is added below it.
+// One seat on this device: shown straight away. Several seats (pass-and-play): tap a name to peek, and the
+// peek closes by itself when play moves on, so the next person holding the device doesn't see it.
 function renderDock(s, pr, who){
+  app.dockOwner = null;
+  renderDock0(s, pr, who);
+  const d = $('#dock'); if(!d) return;
+  d.classList.toggle('handhidden', !!app.settings.handHidden);
+  if(s.over || $('.hand', d)) return;
+  const html = myHand(s, pr, who); if(!html) return;
+  d.insertAdjacentHTML('beforeend', html);
+  $$('[data-peek]', d).forEach(b=>b.onclick=()=>{ const i = +b.dataset.peek; app.peek = app.peek===i ? null : i; app.peekKey = dockKey(s, pr, who); renderDock(app.s, FW.prompt(app.s), actor()); padForDock(); });
+  const bh = $('#b-hidehand2', d); if(bh) bh.onclick = () => { app.settings.handHidden = !app.settings.handHidden; save(); renderDock(app.s, FW.prompt(app.s), actor()); padForDock(); };
+}
+const dockKey = (s, pr, who) => `${s.phase}.${s.round}.${s.step}.${pr.type}.${who}.${s.log.length}.${app.draft?app.draft.moves.length:''}`;
+function myHand(s, pr, who){
+  const seats = (FW.net.on ? FW.net.mySeats : s.players.map((p,i)=>i)).filter(i=>s.players[i] && !s.players[i].gcSeat && s.players[i].hand.length);
+  if(!seats.length) return '';
+  if(app.peek!=null && app.peekKey!==dockKey(s, pr, who)) app.peek = null;   // play moved on: close the peek
+  const one = FW.net.on && seats.length===1;
+  const own = app.dockOwner!=null && seats.includes(app.dockOwner);
+  const show = own ? app.dockOwner : one ? seats[0] : seats.includes(app.peek) ? app.peek : null;
+  const hideBtn = show!=null ? `<button class="ghost sm" id="b-hidehand2">${app.settings.handHidden?'Show cards':'Hide cards'}</button>` : '';
+  const peekBtns = own || one ? '' : seats.map(i=>{ const q = s.players[i]; return `<button class="ghost sm peekbtn ${app.peek===i?'on':''}" data-peek="${i}" style="--pc:${colorHex(q)}">${FW.meeple(colorHex(q),16,q.name)} ${app.peek===i?'Hide':esc(q.name)+'’s'} hand</button>`; }).join('');
+  const label = show!=null ? `${esc(s.players[show].name)}’s hand (${s.players[show].hand.length})` : 'Look at your hand';
+  return `<div class="myhand"><small>${label}</small><span class="dock-btns">${peekBtns}${hideBtn}</span></div>${show!=null?`<div class="hand">${s.players[show].hand.map(id=>FW.eventCard(id)).join('')}</div>`:''}`;
+}
+function renderDock0(s, pr, who){
   const d = $('#dock');
-  if(app.draft && app.draft.ready){ const p = s.players[app.draft.seat];
+  if(app.draft && app.draft.ready){ const p = s.players[app.draft.seat]; app.dockOwner = app.draft.seat;
     d.innerHTML = `<div class="pass confirmbar" style="--pc:${colorHex(p)}">${FW.meeple(colorHex(p),34)}<div><b>${esc(p.name)}: end your turn?</b><small>${app.sending?'Sending…':(()=>{ const q = FW.prompt(s); return q.type!=='turn' && q.type!=='submit' && q.player!=null && q.player!==app.draft.seat ? `Look it over. Confirm sends it to ${esc(s.players[q.player].name)} for their decision; Undo takes back your last step.` : 'Look it over. Undo takes back your last step; Confirm ends your turn and passes play on.'; })()}</small></div><span class="dock-btns"><button class="ghost" id="b-dundo" ${app.sending?'disabled':''}>Undo</button><button class="primary" id="b-confirm" ${app.sending?'disabled':''}>Confirm</button></span></div>`;
     $('#b-dundo').onclick = undoDraft; $('#b-confirm').onclick = confirmTurn; return; }
   if(s.over){ d.innerHTML=''; return; }
@@ -607,6 +635,7 @@ function renderDock(s, pr, who){
     const be = $('#b-exit'); if(be) be.onclick = () => exitModal(who);
     const bp = $('#b-patch'); if(bp) bp.onclick = () => { const open=[1,2,3,4].filter(n=>s.holes[n]); const m = modal(`<h2>Use your Patch card</h2><p>Seal one hole for free. This is not an action.</p><div class="choices">${open.map(n=>`<button class="ghost" data-h="${n}">Hole ${n}</button>`).join('')}</div>${okRow()}`); pickConfirm(m,'h',v=>`Seal hole ${v}`, v=>{ closeModal(); act({type:'usePatch', player:who, hole:+v}); }); };
   } else {
+    app.dockOwner = who;
     d.innerHTML = `<div class="dock-head"><b>${esc(p.name)}: ${esc(pr.why||'decide')}</b>${mine}</div>`;
     promptModal(s, pr);
   }
