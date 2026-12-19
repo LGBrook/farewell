@@ -88,7 +88,7 @@ FW.eventCard = function(id, opts={}){
     body = `<div class="bars"><div class="bar loss"><span>Opens hole ${e.hole}</span><b>−${h.loss} O₂ / round</b></div>
       <div class="bar fix"><span>Patch at<br>hole ${e.hole}</span><span class="fixcost">${FW.RES.map(r=>Array(h.cost[r]||0).fill(cube(r,22)).join('')).join('')}</span></div></div>`;
   } else {
-    body = `<div class="effect">${esc(e.text)}</div>${e.hand?'<div class="handtag">Hand card • Control Panel</div>':''}`;
+    body = `<div class="effect">${esc(e.text)}</div>${e.hand==='nobel'?'<div class="handtag">Or trade in at the Control Panel</div>':e.hand?'<div class="handtag">Hand card • Control Panel</div>':''}`;
   }
   return `<div class="card event ${opts.cls||''}" data-card="${id}" style="${opts.style||''}">${strip(e.value)}
     <div class="main"><div class="art">${art('event', id)}</div>
@@ -117,7 +117,11 @@ FW.upgradeCard = function(id, s, p, opts={}){
 };
 FW.roleCard = function(id){
   const r = FW.ROLES.find(x=>x.id===id) || FW.ALIEN;
-  return `<div class="card role"><div class="main"><div class="art">${art('roles', id)}</div><div class="kicker">Secret role</div><div class="titles"><h3>${esc(r.name)}</h3></div><div class="effect">${esc(r.text)}</div></div></div>`;
+  // Hoarder (Shawna, Dec 19): picture the set, one of each element, labelled
+  const eff = id==='hoarder' ? `<div class="effect hoard"><span>Collect sets. One set is one of each element:</span>
+      <span class="hset">${FW.RES.map(x=>`<span class="hc">${cube(x,20)}<small>${esc(FW.RES_INFO[x].name)}</small></span>`).join('')}<b class="heq">= 1 set</b></span>
+      <span class="hpts"><span>1 set <b>1 pt</b></span><span>2 sets <b>3 pts</b></span><span>3+ sets <b>5 pts</b></span></span><small>Scored at the end of the game.</small></div>` : `<div class="effect">${esc(r.text)}</div>`;
+  return `<div class="card role" data-role="${esc(id)}"><div class="main"><div class="art">${art('roles', id)}</div><div class="kicker">Secret role</div><div class="titles"><h3>${esc(r.name)}</h3></div>${eff}</div></div>`;
 };
 FW.charCard = function(id){
   const r = FW.CHARACTERS.find(x=>x.id===id); if(!r) return '';
@@ -135,7 +139,7 @@ const SP = {
  control:['Control Panel','Build an upgrade or play a card','ops'], airlock:['Airlock','Bring a partner, spacewalk next round','ext'],
  walk:['Space Walk','Fix solar arrays · +1 Research, Publicity, cube','ext'], supply:['Docking Bay','Unload the docked rocket','ops']
 };
-const UPG_AT = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'], supply:['rocket','efficiency','recycler'], reactor:['reactor'], lab:['lab'], kitchen:['plants'], airlock:['airlock'], cabin2:['staffing']};
+const UPG_AT = {o2:['o2reg','scrubbers'], h2o:['h2oreg'], walk:['solar','wind'], supply:['efficiency','recycler'], reactor:['reactor'], lab:['lab'], kitchen:['plants'], airlock:['airlock'], cabin2:['staffing']};
 FW.UPG_AT = UPG_AT;
 function minis(s, key){
   const list = (UPG_AT[key]||[]).filter(u=>s.upgrades.includes(u)); if(!list.length) return '';   // only built upgrades get a mark (Shawna, Dec 16)
@@ -166,9 +170,14 @@ function slotHTML(s, sp, kindColor){
   let out = '';
   for(let k=0;k<n;k++){
     const o = occ[k];
-    if(o){ const p = s.players[o.player]; const col = FW.COLORS.find(c=>c.id===p.color).hex; out += `<div class="slot filled" title="${esc(p.name)}">${o.kind==='robot'?robotIcon(24):meeple(col,20,p.name)}</div>`; }
+    if(o){ const p = s.players[o.player]; const col = FW.COLORS.find(c=>c.id===p.color).hex;
+      const al = '';
+      out += `<div class="slot filled ${al?'al':''}" title="${esc(p.name)}" style="--oc:${o.kind==='robot'?'#9AA0A8':col}">${o.kind==='robot'?robotIcon(24):meeple(col,20,p.name)}${al}</div>`; }
     else { const extra = (sp==='lab'||sp==='med'||sp==='library') && k>=1 && !(sp==='lab'&&k===1&&s.players.length<4&&s.upgrades.includes('lab')) ; out += `<div class="slot" style="border-color:${kindColor}"></div>`; }
   }
+  // Airlock (Shawna, Dec 19): say whether its tokens went in this round (they wait) or last round (they can spacewalk now)
+  if(sp==='airlock' && occ.length){ const now = `${s.phase}.${s.round}`, newN = occ.filter(o=>o.since===now).length, oldN = occ.length-newN;
+    out += `<span class="alnote">${oldN?`<i class="altag ready" title="Entered last round: can spacewalk now">${newN?oldN+' ':''}ready to walk</i>`:''}${newN?`<i class="altag wait" title="Entered this round: spacewalk next round">${oldN?newN+' ':''}in this round</i>`:''}</span>`; }
   return out;
 }
 // Robot meeple (Shawna, Dec 16): cool robot shape, but WOODEN like the animal meeples (one chunky cuttable
@@ -198,7 +207,7 @@ function tile(s, key, x, y, w, stack){
   const isSpace = true;
   const closed = s.flags && s.flags.closed && s.flags.closed[key];
   const now = `${s.phase}.${s.round}`;
-  const extra = key==='airlock' && s.airlock.length ? `<div class="inside">${s.airlock.some(a=>a.since!==now)?'Ready to spacewalk':'Spacewalk next round'}</div>` : '';
+  const extra = '';   // Dec 19: each airlock token now carries its own "in this round" / "ready to walk" tag
   const acc = key==='o2' && s.accrue.o2 ? ` +${s.accrue.o2}C waiting` : key==='kitchen' && s.accrue.kitchen.O ? ` +${s.accrue.kitchen.O}O waiting` : key==='walk' && s.accrue.walk ? ` +${s.accrue.walk}H waiting` : key==='supply' && s.accrue.supply ? ` +${s.accrue.supply}Al waiting` : key==='camera' ? ` ${s.camera} Publicity here` : '';
   if(!b){
     const [name, eff, z] = SP[key]; const c = ZC[z];
@@ -247,16 +256,26 @@ function rocketSmall(){ return `<svg width="26" height="49" viewBox="0 0 26 50" 
 FW.rocketSmallSVG = () => rocketSmall();
 // The movable rocket piece (design icons.ROCKET, real size at 2 px/mm): nose up, 4x5 cargo slots, food well.
 function rocketPiece(s, cls='', RR){
-  const R = RR || (FW.BOARD7||{}).rocket; if(!R) return '';
+  const R0 = RR || (FW.BOARD7||{}).rocket; if(!R0) return '';
+  // Improved Rocket built: the bigger piece (same footprint, 25 squares) replaces the standard one (Shawna, Dec 19)
+  const R = H().capacity(s) > 20 && R0.big ? Object.assign({}, R0, R0.big) : R0;
   const cubes = []; FW.RES.forEach(r=>{ for(let k=0;k<(s.rocket.cargo[r]||0);k++) cubes.push(r); });
-  const x0 = R.W/2 - 2*R.slot;
+  const x0 = R.x0!=null ? R.x0 : R.W/2 - 2*R.slot;
   let slots = '';
   for(let i=0;i<R.cols*R.rows && i<cubes.length;i++){ const cx = x0 + (i%R.cols)*R.slot, cy = R.cargoTop + Math.floor(i/R.cols)*R.slot;
     slots += `<span class="rslot" style="left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px;width:${R.slot.toFixed(1)}px;height:${R.slot.toFixed(1)}px">${cube(cubes[i], Math.round(R.cube+2))}</span>`; }
-  const food = s.rocket.food ? `<span class="rfood" style="left:${(x0+4*R.slot-22).toFixed(1)}px;top:${(R.foodTop+R.food/2-8).toFixed(1)}px">×${s.rocket.food}</span>` : '';
+  const food = s.rocket.food ? `<span class="rfood" style="left:${(R.W/2+2*(R0.slot||R.slot)-22).toFixed(1)}px;top:${(R.foodTop+R.food/2-8).toFixed(1)}px">×${s.rocket.food}</span>` : '';
   return `<div class="rpiece ${cls}" style="width:${R.W}px;height:${R.H}px" title="Rocket: ${H().rocketLoad(s)}/${H().capacity(s)} cubes${s.rocket.food?`, ${s.rocket.food} food`:''}">${R.art||''}${slots}${food}</div>`;
 }
 FW.rocketPiece = rocketPiece;
+// Starting player marker (Shawna, Dec 19): a little astronaut token with a 1 on its chest, kept beside that player
+FW.startToken = function(size=30){
+  return `<svg class="starttok" width="${size}" height="${Math.round(size*1.2)}" viewBox="0 0 30 36" role="img" aria-label="Starting player"><title>Starting player</title>
+    <path d="M7 35 V24 Q7 17 15 17 Q23 17 23 24 V35 Z" fill="#F4F1EA" stroke="#2A2140" stroke-width="1.6"/>
+    <rect x="3.5" y="24" width="4.5" height="9" rx="2.2" fill="#F4F1EA" stroke="#2A2140" stroke-width="1.4"/><rect x="22" y="24" width="4.5" height="9" rx="2.2" fill="#F4F1EA" stroke="#2A2140" stroke-width="1.4"/>
+    <circle cx="15" cy="10" r="8.6" fill="#F4F1EA" stroke="#2A2140" stroke-width="1.6"/><rect x="9" y="6.5" width="12" height="7" rx="3.5" fill="#2B3F63"/><path d="M11 8.2 h3" stroke="#8FB4FF" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="15" cy="27.5" r="5.6" fill="#F2C14E" stroke="#2A2140" stroke-width="1.2"/><text x="15" y="31.2" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="10" fill="#2A2140">1</text></svg>`;
+};
 function pads(s){
   // Spot 3 on the station: the rocket lies on its side, nose in the Docking Bay cutout. Spots 1 and 2 are on Ground Control.
   const D = (FW.BOARD7||{}).dock, R = (FW.BOARD7||{}).rocket; if(!D || !R) return '';
@@ -313,6 +332,12 @@ FW.upgFace = function(s, id, side='left'){
   const c = H().upgradeCost(s, U, null);
   const banner = `<div class="ufban"><span>Cost</span>${FW.costHTML(Object.assign({R:c.R}, c.cubes), 13)}</div>`;
   const room = ROOM_OF_UPG[id];
+  // Improved Rocket (Shawna, Dec 19): the card is a new physical rocket, same footprint with 25 cargo squares; no Docking Bay text
+  if(id==='rocket'){ const R = ((FW.BOARD8||{}).rocket||{}).big ? FW.BOARD8.rocket : null;
+    const k = 62/R.W;   // lying on its side, about 115 x 62 px on the card
+    const pic = R ? `<div class="ufrk" style="width:${(R.H*k).toFixed(1)}px;height:${(R.W*k).toFixed(1)}px"><div style="position:absolute;left:0;top:0;width:${R.W}px;height:${R.H}px;transform-origin:0 0;transform:translate(0,${(R.W*k).toFixed(1)}px) rotate(-90deg) scale(${k.toFixed(3)})">${R.big.art}</div></div>` : '';
+    return `<div class="uface rocketup" data-upgrade="${id}" style="--rc:#9B86E0"><div class="ufband"></div>${pic}
+      <div class="ltxt"><span class="ust">UPGRADE · NEW ROCKET</span><b>${esc(U.name)}</b><small>Swap in the big rocket: 25 squares, not 20.</small></div>${banner}</div>`; }
   if(room){ const B8 = FW.BOARD8, g = B8.spaces[room], b = ((FW.BOARD7||{}).spaces||{})[room]||{};
     const fake = Object.assign({}, s, {board:{}, airlock:[], upgrades:(s.upgrades||[]).concat(id)});
     const n = room==='airlock' ? 2 : H().slotsFor(fake, room);
@@ -332,12 +357,13 @@ function tile8(s, key, r){
   const b = ((FW.BOARD7||{}).spaces||{})[key] || {}, g = FW.BOARD8.spaces[key]; const c = g.color;
   const closed = s.flags && s.flags.closed && s.flags.closed[key];
   const now = `${s.phase}.${s.round}`;
-  const extra = key==='airlock' && s.airlock.length ? `<div class="inside">${s.airlock.some(a=>a.since!==now)?'Ready to spacewalk':'Spacewalk next round'}</div>` : '';
+  const extra = '';   // Dec 19: each airlock token now carries its own "in this round" / "ready to walk" tag
   // things that pile up on a room every round get a clear "each round" chip (Shawna, Dec 16: Video Camera)
   const ACCR = {camera:['camera','P',s.camera], o2:['scrubbers','C',s.accrue.o2], kitchen:['plants','O',s.accrue.kitchen.O], walk:['wind','H',s.accrue.walk], supply:['recycler','Al',s.accrue.supply]}[key];
   const ar = ACCR && (ACCR[0]==='camera' || s.upgrades.includes(ACCR[0])) ? ACCR : null;
   const acc = '';
-  const accr = ar ? `<div class="accr" title="+1 ${ar[1]==='P'?'Publicity':ar[1]} collects here at the end of every round; whoever takes this room takes them all"><span class="cyc" aria-hidden="true">↻</span><span>+1</span>${ar[1]==='P'?token('P',14):cube(ar[1],14)}<span>each round</span><b>${ar[2]||0} here</b></div>` : '';
+  // Shawna (Dec 19): what piles up is a big picture with ×N on it, so it's obvious at a glance
+  const accr = ar ? `<div class="accbig" title="${ar[2]||0} ${ar[1]==='P'?'Publicity':ar[1]} waiting here. +1 collects at the end of every round; whoever takes this room takes them all"><span class="abig">${ar[1]==='P'?token('P',30):cube(ar[1],28)}<b>×${ar[2]||0}</b></span><small><span class="cyc" aria-hidden="true">↻</span> +1 each round</small></div>` : '';
   const expOff = key==='capsule' && s.rules && s.rules.C2;
   const D = key==='supply' && FW.BOARD8.dock; const pad = D ? D.padL : 0;
   // a built action upgrade is a violet card lying over its room (design BoardISS8): same action, plus its bonus
@@ -351,8 +377,8 @@ function tile8(s, key, r){
   return `<div class="tile t7 t8 space ${closed?'closed':''} ${expOff?'expoff':''} ${D?'dock':''} ${upgd?'upgd':''}" data-space="${key}" data-tile="${key}" style="${st}"${D?' data-dock="nose-cutout"':''}>
     <div class="scn" style="left:${pad}px">${upgd&&g.sceneUp?g.sceneUp:g.scene}</div><div class="band" style="background:${c}"></div>
     <div class="tin"><div class="tcol"><div class="thead"><span class="ticon" style="background:${upgd?'#7B61C9':c}">${b.icon||''}</span><span class="tname" ${upgd?`title="${ups.map(u=>esc(H().upg(u).name+': '+H().upg(u).text)).join(' / ')}"`:''}>${upgd?(ups.length>1?esc(b.name||key)+` <small class="upn">×${ups.length}</small>`:esc(H().upg(ups[0]).name)):esc(b.name||key)}</span></div>
-    <div class="formula">${upFormula(ups, b.formula)}</div>${upTag}${merged?'':accr}${extra}</div></div>
-    <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>
+    <div class="formula">${upFormula(ups, b.formula)}</div>${upTag}${extra}</div></div>
+    <div class="spots8" style="left:${pad+8}px"><div class="slots">${slotHTML(s,key,c)}</div>${minis(s,key)}</div>${accr}
     ${closed?'<div class="closedtag">Closed this round</div>':''}${expOff?'<div class="closedtag exptag">Alien expansion only</div>':''}</div>` + edge;
 }
 function laneCard(x, y, z, strip, inner, cls){

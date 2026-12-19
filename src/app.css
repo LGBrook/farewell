@@ -994,3 +994,93 @@ ul.seats li b{flex:0 0 auto}ul.seats .who{flex:1;color:var(--mute);font-size:12.
 .gcb2 .gin{padding-bottom:34px}
 .gcb2 .formula .num{white-space:nowrap}
 .gcb2{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+/* Dec 19 (game A944M): Hoarder card pictures one set */
+.card .effect.hoard{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.card .hset{display:flex;align-items:flex-end;gap:3px;background:#F2EEDF;border:1.5px dashed #B59A4A;border-radius:8px;padding:5px 6px}
+.card .hset .hc{display:flex;flex-direction:column;align-items:center;gap:1px;flex:1}
+.card .hset .hc small{font-size:8.5px;font-weight:700;color:#4A4E57;line-height:1}
+.card .hset .heq{font-size:11px;white-space:nowrap;color:#6B5418;align-self:center;margin-left:2px}
+.card .hpts{display:flex;gap:4px}
+.card .hpts span{flex:1;background:#ECE8F8;border-radius:6px;padding:3px 2px;text-align:center;font-size:10.5px;color:#3E2F7A}
+.card .hpts b{display:block;font-size:12px}
+.card .effect.hoard>small{font-size:10.5px;opacity:.7}
+/* Dec 19: role card beside your hand, set apart by a gold edge */
+.hand .rolein{display:flex;gap:10px;padding-right:12px;margin-right:2px;border-right:2px dashed rgba(242,193,78,.5)}
+.hand .rolein .card{box-shadow:0 0 0 6px #F2C14E}
+.crewrow select{background:#0F1B33;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+/* Dec 19: who is here (lobby, player cards, waiting dock) */
+.pres{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap;vertical-align:middle}
+.pres.here{background:rgba(52,178,123,.18);color:#5FE0A5}
+.pres.away{background:rgba(229,72,77,.16);color:#FF9A9D}
+.pres.open{background:rgba(143,161,191,.14);color:#B8C6DE;font-weight:600}
+.pres.joined{background:rgba(107,151,247,.16);color:#A9C2FF}
+.pcard .pn .pres{margin-top:3px;align-self:flex-start;font-size:10.5px;padding:1px 7px}
+.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#5B6B86}
+.pdot.here{background:#34D399;box-shadow:0 0 0 3px rgba(52,211,153,.25)}
+.pdot.away{background:transparent;border:2px solid #FF9A9D;box-sizing:border-box}
+.pdot.open{background:transparent;border:2px dashed #5B6B86;box-sizing:border-box}
+.pdot.joined{background:#6B97F7}
+.seats li .sname{display:flex;flex-direction:column;flex:1;min-width:0}
+.seats li .sname small{opacity:.7;font-size:12px}
+/* Dec 19: choose your animal and name */
+.animals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.anim{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:12px;border:2px solid var(--line);background:#0F1B33;color:inherit;cursor:pointer}
+.anim.on{border-color:var(--pc);background:color-mix(in srgb, var(--pc) 22%, #0F1B33)}
+.anim:disabled{opacity:.35;cursor:not-allowed}
+.anim small{opacity:.75;font-size:12px}
+.namefield{display:flex;align-items:center;gap:10px;font-weight:700}
+.namefield input{flex:1;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0F1B33;color:inherit}
+.sptok{display:inline-flex;flex-direction:column;align-items:center;line-height:1;margin-left:2px}
+.sptok small{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#F2C14E;margin-top:1px}
+.slot.filled.al{position:relative;overflow:visible}
+.altag{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;font-style:normal;font-size:8.5px;font-weight:800;white-space:nowrap;border-radius:999px;padding:1px 5px;line-height:1.3;z-index:3}
+.altag.wait{background:#3A4A66;color:#DCE6F5}
+.altag.ready{background:#34B27B;color:#05261A}
+/* Dec 19: hover previews */
+#peek .peekcards .card{zoom:.42 !important}
+#peek .takenby{display:flex;align-items:center;gap:10px;margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(107,151,247,.16);border:1.5px solid #6B97F7}
+#peek .takenby.full{background:rgba(229,72,77,.16);border-color:#E5484D}
+#peek .takenby .tkm{display:flex;gap:2px}
+#peek .takenby b{display:block;font-size:14px}
+#peek .takenby small{font-size:12px;opacity:.8}
+#peek .rollup{margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#peek .ruhead{background:rgba(229,72,77,.18);color:#FFC2C4;font-weight:800;font-size:12.5px;padding:6px 10px}
+#peek .rurow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 10px;border-top:1px solid var(--line);font-size:12.5px;align-items:center}
+#peek .rurow .rl{color:#FF9A9D;font-weight:800;text-align:right}
+#peek .rurow .rf{grid-column:1 / span 2;display:flex;align-items:center;gap:6px;color:#B8C6DE;font-size:11.5px}
+#peek .rufoot{padding:6px 10px;font-size:11.5px;color:#B8C6DE;border-top:1px solid var(--line);background:rgba(255,255,255,.03)}
+/* taken spots stand out on the board: the slot takes the player's colour */
+.slot.filled{border-color:var(--oc,#F4F1EA) !important;background:color-mix(in srgb, var(--oc,#F4F1EA) 30%, transparent) !important;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+/* Dec 19: piles that grow each round: big picture with ×N */
+.tile.t8 .accbig{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;align-items:center;gap:1px;z-index:4;pointer-events:none}
+.tile.t8 .accbig .abig{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:46px;border-radius:12px;background:rgba(10,20,38,.82);border:2px solid #FFD66B;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.tile.t8 .accbig .abig b{position:absolute;right:-10px;top:-10px;min-width:26px;height:26px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#FFD66B;color:#1B1500;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.tile.t8 .accbig small{font-size:9px;font-weight:700;color:#FFE7A3;background:rgba(10,20,38,.75);border-radius:999px;padding:0 6px;white-space:nowrap}
+.gcstage .ltray.big{display:flex;gap:16px;margin:4px 0 2px}
+.gcstage .ltray.big .abig{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:38px;border-radius:10px;background:rgba(10,20,38,.82);border:2px solid #FFD66B}
+.gcstage .ltray.big .abig b{position:absolute;right:-10px;top:-9px;min-width:24px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:#FFD66B;color:#1B1500;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center}
+/* Dec 19: spacewalk steps, regulator parts */
+.swsteps{margin:6px 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.4}
+.swsteps li::marker{font-weight:800;color:#FFD66B}
+.regfix .fixpick{border:1px solid var(--line);border-radius:10px;padding:6px;background:#0F1B33}
+.regfix .fixpick.cant{opacity:.55}
+.regfix .fxl{display:flex;align-items:center;gap:6px;font-size:14px}
+.regfix .fxl input{width:20px;height:20px}
+.regsum{background:rgba(107,151,247,.12);border:1px solid rgba(107,151,247,.5);border-radius:10px;padding:8px 10px;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.regsum .bad{color:#FF9A9D}
+h3 small{font-weight:500;opacity:.7;font-size:12px}
+/* Dec 19: Improved Rocket card = the big rocket piece */
+.uface.rocketup{background:linear-gradient(135deg,#3B2A78,#231A4D);border:2px solid #9B86E0;border-radius:8px;overflow:hidden}
+.uface.rocketup .ufrk{position:absolute;left:6px;top:8px}
+.uface.rocketup .ltxt{position:absolute;left:8px;right:6px;top:72px;bottom:24px;display:flex;flex-direction:column;gap:1px;overflow:hidden}
+.uface.rocketup .ltxt .ust{position:absolute;right:0;top:-64px;width:44px;font-size:7.5px;font-weight:800;letter-spacing:.08em;color:#C9BCF5;text-align:right}
+.uface.rocketup .ltxt b{font-size:11.5px;color:#fff;line-height:1.1}
+.uface.rocketup .ltxt small{font-size:8.5px;line-height:1.15;color:#DCD3F7;font-weight:600}
+#upgrades .mhead2{display:flex;align-items:center;gap:10px}
+#upgrades .mhead2 .ticon{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+#upgrades .mhead2 h3{margin:0}
+#upgrades .mhead2 small{color:var(--dim,#8FA1BF);font-size:12.5px}
+.gcstage .ltray.big{width:auto;height:auto;border:none;border-radius:0;flex-wrap:nowrap;justify-content:flex-start;margin:10px 0 2px 4px}
+.screen2.b2 .lob small{font-size:10px;line-height:1.25}
+.alnote{display:flex;flex-direction:column;gap:2px;margin-left:4px;align-self:center}
+.alnote .altag{position:static;transform:none;margin:0;font-size:10px;padding:1px 7px}
